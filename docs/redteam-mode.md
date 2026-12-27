@@ -257,6 +257,22 @@ Six built-in skills under `skills/` support `redteam` mode:
   tools that ignore both flags and env. Panel-side proxy rotation is per request/dial
   (round-robin/random), not sticky by session.
 
+## Post-quantum readiness (PQC)
+
+Authorized engagements can assess quantum readiness alongside classic findings:
+
+- **`pqc_probe` worker tool** (`internal/pqc`): read-only TLS handshakes through
+  the task target gate and sandbox egress policy. Reports TLS 1.2/TLS 1.3
+  classical fallback, TLS 1.3 hybrid ML-KEM support (`X25519MLKEM768`,
+  `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`), negotiated curve/cipher,
+  certificate public-key/signature algorithms (ML-DSA/SLH-DSA OIDs flagged),
+  an overall grade (`pqc_ready | hybrid_kem_only | classical_only | unreachable`)
+  and findings (classical fallback, harvest-now-decrypt-later exposure).
+- **`skills/pqc-crypto-audit`** skill describes the assessment workflow,
+  interpretation, evidence rules and migration priorities.
+- No application data is sent; no real cryptanalysis is performed. Shell/scanner
+  TLS stacks are separate from `pqc_probe`.
+
 ## Tooling transparency (worker vs. panel image)
 
 In `ARTEX_SANDBOX=required` (the default), commands run inside the per-task

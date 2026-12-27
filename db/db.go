@@ -904,6 +904,7 @@ var builtinSkillVisibility = map[string][]string{
 	"redteam-exploitation":      {"pentest", "worker"},
 	"redteam-post-exploitation": {"pentest", "worker"},
 	"redteam-stealth":           {"pentest", "worker"},
+	"pqc-crypto-audit":          {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

@@ -29,6 +29,13 @@ func TestDomainToolsDeclareNoTarget(t *testing.T) {
 			}
 			continue
 		}
+		if seed.Key == "pqc_probe" {
+			// Network-facing readiness probe: its host/port input is a real target.
+			if targets := intercept.ExtractTargets(seed.Key, []byte(`{"host":"app.example.com","port":443}`)); len(targets) != 1 {
+				t.Errorf("%s: the gate reads targets %+v from host/port, want one", seed.Key, targets)
+			}
+			continue
+		}
 		if targets := intercept.ExtractTargets(seed.Key, input); len(targets) != 0 {
 			t.Errorf("%s: the gate reads targets %+v from a domain tool", seed.Key, targets)
 		}

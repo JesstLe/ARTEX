@@ -863,6 +863,8 @@ SOCKS5 alias; `ARTEX_TLS_PROFILE=chrome|firefox|safari|edge|randomized` applies 
 ClientHello profile to ARTEX-owned HTTP transports; rotating exits can break IP-bound sessions). See [docs/redteam-mode.md](docs/redteam-mode.md) and
 [docs/OPS.md](docs/OPS.md).
 
+**Post-quantum readiness**: the `pqc_probe` worker tool (read-only TLS handshakes through the target gate) reports hybrid ML-KEM support, classical TLS 1.2/1.3 fallback, certificate algorithms and harvest-now-decrypt-later exposure; see `skills/pqc-crypto-audit` and [docs/redteam-mode.md](docs/redteam-mode.md#post-quantum-readiness-pqc).
+
 **Tool hints (on by default, with traffic capture)**: when a worker does by hand in Bash what a
 compiled tool does exactly, the result of the command names the tool. Three different requests that
 a WAF refuses on one endpoint (403/406) point to RawHTTP `waf_differential`; parallel copies of one

@@ -3,6 +3,7 @@ package intercept
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -119,6 +120,22 @@ func extractDeclared(toolName string, input []byte) targetList {
 		out.scanCommand(f.Paste)
 		if decoded := decodeDeclaredHex(f.Hex); decoded != "" {
 			out.scanCommand(decoded)
+		}
+	case "pqc_probe":
+		// Network-facing readiness probe: host + port (default 443) is the target.
+		var f struct {
+			Host string `json:"host"`
+			Port int    `json:"port"`
+		}
+		_ = json.Unmarshal(input, &f)
+		if host := strings.TrimSpace(f.Host); host != "" {
+			port := f.Port
+			if port <= 0 {
+				port = 443
+			}
+			if t, ok := NormalizeTarget(net.JoinHostPort(host, strconv.Itoa(port))); ok {
+				out.add(t)
+			}
 		}
 	default:
 		out.scanStrings(input)
