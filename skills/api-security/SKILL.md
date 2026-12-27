@@ -26,11 +26,11 @@ Attribution: adapted from the `api-security` playbook of [zhaoxuya520/reverse-sk
 
 ### Phase 2: authentication
 
-JWT (jwt_tool or manual):
+JWT (built-in `jwt_audit` or jwt_tool/manual):
 
 - [ ] `alg: none`: header rewritten, signature stripped.
 - [ ] key confusion: RS256 public key accepted as an HS256 secret.
-- [ ] weak HMAC secret: dictionary attack (`jwt_tool -C -d wordlist.txt`).
+- [ ] weak HMAC secret: built-in `jwt_audit(token=...)` tests a small common-secret dictionary offline (also flags missing `exp`/`iss`/`aud`, `jku`/`x5u`/`jwk` header trust and path-like `kid`); use `jwt_tool -C -d wordlist.txt` for larger lists.
 - [ ] expired or tampered claims: `exp`, `iat`, `sub`, `role`.
 - [ ] `kid` injection: path traversal inside the key id.
 
@@ -119,6 +119,7 @@ BFLA, function level:
 | Tool | Use | Notes |
 |---|---|---|
 | curl + jq | request replay and diffing | always available |
+| `jwt_audit` (built-in tool) | offline JWT/JWS audit: claims, `alg=none`, weak HMAC secrets, `jku`/`x5u`/`kid` findings | no network sent; pass a token copied from traffic/headers |
 | jwt_tool | JWT attack automation | pip-installable; verify before use |
 | ffuf, kiterunner | endpoint brute force | bundled lists at `/opt/wordlists/` in the image (`./wordlists/` locally): `common.txt` for content discovery, `api.txt` for API paths, `subdomains.txt` for vhost fuzz, `params.txt` for `?FUZZ=`; larger community tiers (`./wordlists/upstream/*.txt`) require an operator to run `wordlists/fetch-seclists.sh` (`--small`/`--medium`/`--full`) on the host beforehand — do not invoke `fetch-seclists.sh` from inside the container (`/opt/wordlists` is root-owned and not writable by uid 10001) |
 | Burp Autorize, AuthMatrix | two-session authorization diffing | only where a Burp instance exists |

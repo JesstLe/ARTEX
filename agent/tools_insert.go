@@ -806,6 +806,8 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// Post-quantum TLS readiness probe (hybrid ML-KEM / classical fallback /
 		// certificate algorithms); read-only handshakes through the target gate.
 		t.pqcProbe(),
+		// Offline JWT/JWS audit (claims, alg=none, weak HMAC secrets, header trust).
+		t.jwtAudit(),
 		// Ghidra static analysis (optional sidecar; ARTEX_GHIDRA_URL). The tools
 		// report "not configured" instead of failing when the service is absent.
 		t.ghidraStatus(), t.ghidraAnalyze(), t.ghidraJob(), t.ghidraFunctions(),
