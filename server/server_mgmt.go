@@ -2733,7 +2733,8 @@ var modelHostGatewayAddrs = []netip.Addr{
 var (
 	modelSharedPrefixes = []netip.Prefix{
 		netip.MustParsePrefix("100.64.0.0/10"), // carrier-grade NAT (RFC 6598)
-		netip.MustParsePrefix("198.18.0.0/15"), // benchmarking (RFC 2544)
+		netip.MustParsePrefix("198.18.0.0/15"), // benchmarking (RFC 2544, IPv4)
+		netip.MustParsePrefix("2001:2::/48"),   // benchmarking (RFC 5180, IPv6)
 	}
 	modelReservedPrefixes = []netip.Prefix{
 		netip.MustParsePrefix("192.0.0.0/24"), // IETF protocol assignments (RFC 6890)
