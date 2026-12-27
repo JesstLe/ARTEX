@@ -3107,5 +3107,13 @@
   "Lost sessions": "丢失会话",
   "Closed sessions": "已关闭会话",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "来自意图阶段标签与据点/会话账本摘要的阶段计数。",
-  "Exhausted": "已耗尽"
+  "Exhausted": "已耗尽",
+  "Stealth layer status": "隐身层状态",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "当前生效的隐身配置（不显示密钥内容），读取自运行进程环境与噪声档位。",
+  "Noise profile": "噪声档位",
+  "TLS profile": "TLS 指纹档",
+  "Browser stealth": "浏览器隐身",
+  "UA pool size": "UA 池大小",
+  "Default header names": "默认请求头名称",
+  "Global proxy entries": "全局代理条目数"
 }

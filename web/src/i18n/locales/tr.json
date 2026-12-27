@@ -3107,5 +3107,13 @@
   "Lost sessions": "Kayıp oturumlar",
   "Closed sessions": "Kapatılan oturumlar",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "Intent faz etiketlerinden ve dayanak/oturum defteri özetinden faz sayaçları.",
-  "Exhausted": "Tükendi"
+  "Exhausted": "Tükendi",
+  "Stealth layer status": "Gizli katman durumu",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "Etkin gizli yapılandırma (sır gösterilmez). Çalışan süreç ortamını ve gürültü profilini okur.",
+  "Noise profile": "Gürültü profili",
+  "TLS profile": "TLS profili",
+  "Browser stealth": "Tarayıcı gizliliği",
+  "UA pool size": "UA havuzu boyutu",
+  "Default header names": "Varsayılan başlık adları",
+  "Global proxy entries": "Genel proxy girişleri"
 }

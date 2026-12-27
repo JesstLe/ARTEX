@@ -2163,3 +2163,17 @@ export interface RedTeamKillchainView {
   phases: RedTeamKillchainPhase[];
   sessions: { active: number; lost: number; closed: number; total: number };
 }
+
+// Effective stealth-layer configuration of the panel process (GET /api/settings/stealth).
+export interface StealthStatus {
+  noise_profile: string;
+  noise_rps: number;
+  ua_pool_size: number;
+  single_ua_set: boolean;
+  default_header_names: string[];
+  tls_profile: string;
+  tls_profile_active: boolean;
+  browser_stealth: boolean;
+  browser_user_agent_set: boolean;
+  global_proxy_entries: number;
+}

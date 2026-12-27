@@ -245,6 +245,13 @@ Six built-in skills under `skills/` support `redteam` mode:
   (names survive the sandbox `ARTEX_*` env filter). The `nmap` shim treats them as default
   rate / concurrency cap when `--max-rate` is absent, so omitting flags does not outrun the
   profile; other raw scanners read the same env or follow the prompt flags.
+- **Kill-chain planner feedback**: the planner system prompt in redteam mode includes a
+  live, bounded kill-chain progress block (intent counts per phase/state plus session
+  totals) computed from the task, with guidance to advance earlier incomplete phases first.
+- **Stealth status**: `GET /api/settings/stealth` and the Settings → **Stealth layer
+  status** card show the effective configuration without secrets (noise profile/rate, UA
+  pool size, default header names, TLS profile, browser stealth flag, global proxy entry
+  count).
 - **Still not provided**: HTTP/2 SETTINGS/header-order fingerprint forging, a Tor control-port
   `NEWNYM` caller, automatic CDN front selection, and kernel-level throttling of third-party
   tools that ignore both flags and env. Panel-side proxy rotation is per request/dial

@@ -1,4 +1,4 @@
-import type { LLMCachePolicy, LLMPolicyInput, RedTeamKillchainView, RedTeamSession } from "@/lib/types";
+import type { LLMCachePolicy, LLMPolicyInput, RedTeamKillchainView, RedTeamSession, StealthStatus } from "@/lib/types";
 
 // Real backend client. /api/* is proxied to the Go backend (next.config rewrites).
 // Returns the domain types in lib/types.ts. Shapes match the backend handlers;
@@ -1256,6 +1256,7 @@ export const api = {
   settingsFresh: (signal?: AbortSignal) => http<Settings>(`/settings`, { cache: "no-store", signal }),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
   noiseStatus: () => get<import("@/lib/types").NoiseStatus>(`/settings/noise`),
+  stealthStatus: () => get<StealthStatus>(`/settings/stealth`),
   // Run a real "test" search with the given (or saved) config to verify it works.
   testWebSearch: (patch: {
     web_search_backend?: string;

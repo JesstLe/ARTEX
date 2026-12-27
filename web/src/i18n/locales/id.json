@@ -3107,5 +3107,13 @@
   "Lost sessions": "Sesi hilang",
   "Closed sessions": "Sesi ditutup",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "Penghitung per fase dari tag fase intent dan ringkasan buku sesi pijakan.",
-  "Exhausted": "Habis"
+  "Exhausted": "Habis",
+  "Stealth layer status": "Status lapisan senyap",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "Konfigurasi senyap efektif (tanpa rahasia). Membaca lingkungan proses yang berjalan dan profil noise.",
+  "Noise profile": "Profil noise",
+  "TLS profile": "Profil TLS",
+  "Browser stealth": "Senyap peramban",
+  "UA pool size": "Ukuran kumpulan UA",
+  "Default header names": "Nama header bawaan",
+  "Global proxy entries": "Entri proxy global"
 }

@@ -3107,5 +3107,13 @@
   "Lost sessions": "遺失會話",
   "Closed sessions": "已關閉會話",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "來自意圖階段標籤與據點/會話帳本摘要的階段計數。",
-  "Exhausted": "已耗盡"
+  "Exhausted": "已耗盡",
+  "Stealth layer status": "隱身層狀態",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "目前生效的隱身設定（不顯示密鑰內容），讀取自執行中程序環境與雜訊檔位。",
+  "Noise profile": "雜訊檔位",
+  "TLS profile": "TLS 指紋檔",
+  "Browser stealth": "瀏覽器隱身",
+  "UA pool size": "UA 池大小",
+  "Default header names": "預設請求標頭名稱",
+  "Global proxy entries": "全域代理條目數"
 }

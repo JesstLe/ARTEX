@@ -78,3 +78,29 @@ func (d *DB) RedTeamKillchain(taskID int64) ([]RedTeamPhaseStat, error) {
 	}
 	return out, rows.Err()
 }
+
+// RedTeamKillchain wraps DB.RedTeamKillchain for the task-bound ExplorationStore.
+func (s *ExplorationStore) RedTeamKillchain(taskID int64) ([]RedTeamPhaseStat, error) {
+	return s.db.RedTeamKillchain(taskID)
+}
+
+// RedTeamSessionSummary returns the active/lost/closed session counts of a task.
+func (d *DB) RedTeamSessionSummary(taskID int64) (map[string]int, error) {
+	list, err := d.ListRedTeamSessions(taskID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{"active": 0, "lost": 0, "closed": 0, "total": len(list)}
+	for _, sess := range list {
+		switch sess.Status {
+		case "active", "lost", "closed":
+			out[sess.Status]++
+		}
+	}
+	return out, nil
+}
+
+// RedTeamSessionSummary wraps DB.RedTeamSessionSummary.
+func (s *ExplorationStore) RedTeamSessionSummary(taskID int64) (map[string]int, error) {
+	return s.db.RedTeamSessionSummary(taskID)
+}

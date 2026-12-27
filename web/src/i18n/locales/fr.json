@@ -3107,5 +3107,13 @@
   "Lost sessions": "Sessions perdues",
   "Closed sessions": "Sessions fermées",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "Compteurs par phase issus des étiquettes de phase des intentions et du résumé du registre des sessions.",
-  "Exhausted": "Épuisé"
+  "Exhausted": "Épuisé",
+  "Stealth layer status": "État de la couche furtive",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "Configuration furtive effective (aucun secret affiché). Lit l’environnement du processus et le profil de bruit.",
+  "Noise profile": "Profil de bruit",
+  "TLS profile": "Profil TLS",
+  "Browser stealth": "Furtivité du navigateur",
+  "UA pool size": "Taille du pool d’UA",
+  "Default header names": "Noms d’en-têtes par défaut",
+  "Global proxy entries": "Entrées de proxy global"
 }

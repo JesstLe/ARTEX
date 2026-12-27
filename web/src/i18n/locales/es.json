@@ -3107,5 +3107,13 @@
   "Lost sessions": "Sesiones perdidas",
   "Closed sessions": "Sesiones cerradas",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "Contadores por fase a partir de las etiquetas de fase de las intenciones y el resumen del registro de sesiones.",
-  "Exhausted": "Agotado"
+  "Exhausted": "Agotado",
+  "Stealth layer status": "Estado de la capa de sigilo",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "Configuración efectiva de sigilo (sin secretos). Lee el entorno del proceso y el perfil de ruido.",
+  "Noise profile": "Perfil de ruido",
+  "TLS profile": "Perfil TLS",
+  "Browser stealth": "Sigilo del navegador",
+  "UA pool size": "Tamaño del grupo de UA",
+  "Default header names": "Nombres de cabeceras predeterminadas",
+  "Global proxy entries": "Entradas de proxy global"
 }

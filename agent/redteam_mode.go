@@ -2,7 +2,10 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"strings"
+
+	"github.com/Autumn-27/artex/db"
 )
 
 // Red-team task mode (db.TaskModeRedTeam): an opt-in mode for authorized,
@@ -95,4 +98,51 @@ func redTeamRuleForWorker(ctx context.Context) string {
 		return workerRedTeamRule
 	}
 	return ""
+}
+
+// redteamKillchainBlock renders the current kill-chain progress for the planner
+// system prompt. It is code-owned, bounded and only present in redteam mode when
+// the task store is available.
+func redteamKillchainBlock(ctx context.Context, ts *db.ExplorationStore) string {
+	if !redTeamModeFrom(ctx) || ts == nil {
+		return ""
+	}
+	taskID, err := ts.TaskID()
+	if err != nil || taskID <= 0 {
+		return ""
+	}
+	phases, err := ts.RedTeamKillchain(taskID)
+	if err != nil {
+		return ""
+	}
+	summary, err := ts.RedTeamSessionSummary(taskID)
+	if err != nil {
+		summary = nil
+	}
+	return renderRedteamKillchain(phases, summary)
+}
+
+// renderRedteamKillchain builds the bounded progress block (pure; tested).
+func renderRedteamKillchain(phases []db.RedTeamPhaseStat, sessions map[string]int) string {
+	var b strings.Builder
+	b.WriteString("\n\n[Red-team kill-chain progress (computed from this task's intents and session ledger):]\n")
+	any := false
+	for _, p := range phases {
+		if p.Total == 0 {
+			continue
+		}
+		any = true
+		fmt.Fprintf(&b, "- %s: total=%d open=%d running=%d paused=%d done=%d blocked=%d exhausted=%d stopped=%d\n",
+			p.Phase, p.Total, p.Open, p.Running, p.Paused, p.Done, p.Blocked, p.Exhausted, p.Stopped)
+	}
+	if !any {
+		b.WriteString("- no intents yet: start at the recon phase, then exploit, foothold, privesc, lateral, persistence, objective in order.\n")
+	} else {
+		b.WriteString("Use this to choose the next phase: prefer an earlier phase that still has open/running work or no completed intent before dispatching later-phase intents; tag every new intent with its phase.\n")
+	}
+	if sessions != nil {
+		fmt.Fprintf(&b, "- sessions: active=%d lost=%d closed=%d total=%d (reuse active sessions/pivots before creating new footholds)\n",
+			sessions["active"], sessions["lost"], sessions["closed"], sessions["total"])
+	}
+	return b.String()
 }

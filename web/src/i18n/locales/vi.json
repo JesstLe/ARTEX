@@ -3107,5 +3107,13 @@
   "Lost sessions": "Phiên bị mất",
   "Closed sessions": "Phiên đã đóng",
   "Phase counters from intent phase tags and the foothold/session ledger summary.": "Bộ đếm theo pha từ thẻ pha của ý định và tóm tắt sổ phiên điểm trú.",
-  "Exhausted": "Hết hạn mức"
+  "Exhausted": "Hết hạn mức",
+  "Stealth layer status": "Trạng thái lớp tàng hình",
+  "Effective stealth configuration (no secrets shown). Reads the running process environment and the noise profile.": "Cấu hình tàng hình hiệu lực (không hiển thị bí mật). Đọc môi trường tiến trình và hồ sơ nhiễu.",
+  "Noise profile": "Hồ sơ nhiễu",
+  "TLS profile": "Hồ sơ TLS",
+  "Browser stealth": "Tàng hình trình duyệt",
+  "UA pool size": "Kích thước nhóm UA",
+  "Default header names": "Tên tiêu đề mặc định",
+  "Global proxy entries": "Mục proxy toàn cục"
 }

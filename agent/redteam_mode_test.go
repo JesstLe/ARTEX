@@ -122,3 +122,16 @@ func TestAttackStateSessionBounds(t *testing.T) {
 		t.Fatalf("omitted sessions not counted: %v", views[0].Sessions)
 	}
 }
+
+func TestRenderRedteamKillchain(t *testing.T) {
+	out := renderRedteamKillchain([]db.RedTeamPhaseStat{{Phase: "recon", Total: 2, Running: 1, Done: 1}}, map[string]int{"active": 1, "lost": 0, "closed": 0, "total": 1})
+	for _, want := range []string{"recon: total=2", "running=1", "done=1", "sessions: active=1", "earlier phase"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("killchain block missing %q in:\n%s", want, out)
+		}
+	}
+	empty := renderRedteamKillchain(nil, nil)
+	if !strings.Contains(empty, "no intents yet") {
+		t.Errorf("empty block = %q", empty)
+	}
+}

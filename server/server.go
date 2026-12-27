@@ -1180,6 +1180,8 @@ func (s *Server) apiRoutes() *apiMux {
 	// redteam mode: read-only view of the task's foothold/session ledger
 	s.handle(mux, "GET /api/tasks/{id}/redteam/sessions", perm.Authenticated, s.taskRedTeamSessions)
 	s.handle(mux, "GET /api/tasks/{id}/redteam/killchain", perm.Authenticated, s.taskRedTeamKillchain)
+	// Stealth layer effective status (read-only, no secrets)
+	s.handle(mux, "GET /api/settings/stealth", perm.Authenticated, s.stealthStatus)
 	s.handle(mux, "GET /api/tasks/{id}/target-pins", perm.Authenticated, s.taskListTargetPins)
 	s.handle(mux, "POST /api/tasks/{id}/target-pins/{pid}/revoke", perm.Authenticated, s.taskRevokeTargetPin)
 	s.handle(mux, "POST /api/tasks/control/batch", perm.Authenticated, s.controlTasksBatch)
