@@ -100,9 +100,9 @@ Verify availability with `command -v <tool>` before use.
 | `dig` (`dnsutils`) | Installed | Installed | Works for DNS inventory where resolver is configured |
 | `curl`, `wget` | Installed | Installed | Routed through task proxy and recording proxy (when capture is on) |
 | `ffuf` | Installed (`/opt/wordlists`) | Installed (`/opt/wordlists`) | Web content discovery through HTTP proxy |
-| `socat`, `nc` (`netcat-openbsd`) | Installed | `netcat-openbsd` installed (`socat` verify with `command -v`) | Use proxy/SOCKS options in worker; direct TCP fails with no default route |
+| `socat`, `nc` (`netcat-openbsd`), `proxychains4` | Installed | `netcat-openbsd` installed (`socat`/`proxychains4` verify) | `artex-proxy-run <cmd>` sends non-proxy-aware tools through the task SOCKS5/HTTP proxy |
 | `python3`, `python3-requests`, `python3-impacket`, `python3-paramiko` | Installed | `python3` has requests; `impacket`/`paramiko` under `/usr/bin/python3` | Useful for protocol-aware banner checks over SOCKS5 |
-| `httpx`, `subfinder`, `katana`, `nuclei`, `bbot` | Not installed by default | Installed | Verify with `command -v`; do not assume present in worker |
+| `httpx`, `subfinder`, `katana`, `nuclei` | Installed (pinned, same as panel) | Installed | Verify with `command -v`; nuclei templates baked at `/opt/nuclei-templates`; `bbot` remains panel-only |
 | `masscan`, `arp-scan`, `fping`, `netdiscover` | Not installed | `arp-scan`, `fping`, `netdiscover` installed (`masscan` not installed) | Raw-socket/L2 tools cannot function in `--cap-drop ALL` workers |
 
 ## Completion self-check

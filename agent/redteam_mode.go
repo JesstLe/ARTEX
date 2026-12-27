@@ -84,6 +84,10 @@ const workerRedTeamRule = "\n\n**Red-team engagement mode (redteam) — workflow
 	"- Never write generated passwords, tokens or keys into facts or session notes: saved accounts go to save_task_credential.\n" +
 	"- For low-footprint operation (pacing, egress hygiene, header hygiene, cleanup), follow the redteam-stealth skill and any [Noise profile: ...] block exactly; never exceed the configured noise profile or bypass the task's egress proxy."
 
+// workerEgressNote tells redteam workers how non-proxy-aware binaries reach
+// targets through the task egress proxy (the worker container has no default route).
+const workerEgressNote = "\n- Worker egress: this container has no default route. HTTP clients honor HTTP_PROXY/ALL_PROXY; for non-proxy-aware binaries (hydra, ncrack, smbclient, ldapsearch, impacket scripts, nc, ssh without ProxyCommand) run them through `artex-proxy-run <command> [args...]`, which sends them through the task proxy with proxychains4."
+
 // redTeamRuleForPlanner returns the planner addendum when the run is in redteam mode.
 func redTeamRuleForPlanner(ctx context.Context) string {
 	if redTeamModeFrom(ctx) {
@@ -95,7 +99,7 @@ func redTeamRuleForPlanner(ctx context.Context) string {
 // redTeamRuleForWorker returns the worker addendum when the run is in redteam mode.
 func redTeamRuleForWorker(ctx context.Context) string {
 	if redTeamModeFrom(ctx) {
-		return workerRedTeamRule
+		return workerRedTeamRule + workerEgressNote
 	}
 	return ""
 }

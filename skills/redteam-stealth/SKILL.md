@@ -55,7 +55,9 @@ global profile; report the requested profile when it matters.
 
 - In sandbox mode the worker has no default route: all traffic goes through the task's
   egress proxy. Keep `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` intact; never try to bypass
-  the proxy or reach targets directly.
+  the proxy or reach targets directly. For binaries that do not honor those variables
+  (hydra, ncrack, smbclient, ldapsearch, impacket scripts, nc, ssh without ProxyCommand)
+  run them as `artex-proxy-run <command> [args...]` (proxychains4 through the task proxy).
 - The operator controls task exit addresses with `ARTEX_EGRESS_UPSTREAM_PROXY` (single
   HTTP or SOCKS5 proxy) or `ARTEX_EGRESS_UPSTREAM_PROXIES` (`|`-separated list of up to 16
   HTTP/SOCKS5 proxies, random exit per new connection on the Docker runner backend). Panel

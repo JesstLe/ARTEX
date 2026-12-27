@@ -286,7 +286,8 @@ installed.
 | `nmap` | `/usr/local/bin/nmap` ARTEX SOCKS5 TCP-connect shim | Full `/usr/bin/nmap` | Worker shim scans one host at a time over SOCKS5 (`-sT`, no `-sV`/`-sC`/`--script`, no ranges, no SYN/UDP). Stock `/usr/bin/nmap` fails in worker (`net-unreach`) |
 | `curl`, `wget`, `ffuf`, `dig` | Installed | Installed | HTTP(S) traffic traverses the task egress proxy and recording proxy (when capture is enabled) |
 | `hydra`, `ncrack`, `sshpass`, `openssh-client` | Installed | Installed | No direct route in worker; clients must use the task proxy (`ProxyCommand`, HTTP/SOCKS5) or an in-scope pivot |
-| `smbclient`, `ldap-utils`, `krb5-user`, `socat` | Installed | Not installed by default | Added to `Dockerfile.worker` for Debian bookworm (`amd64` + `arm64`); require proxy-aware transport or a pivot |
+| `smbclient`, `ldap-utils`, `krb5-user`, `socat` | Installed | Not installed by default | Added to `Dockerfile.worker` for Debian bookworm (`amd64` + `arm64`); non-proxy-aware tools run via `artex-proxy-run <cmd>` (proxychains4 through the task proxy) or an in-scope pivot |
+| `proxychains4` + `artex-proxy-run` | Installed | Not installed | Worker helper: derives the task egress proxy from `ALL_PROXY`/`HTTP_PROXY`, writes a temporary proxychains config and execs the wrapped command (hydra, ncrack, smbclient, ldapsearch, impacket scripts, nc, ssh without ProxyCommand) |
 | `python3-impacket`, `python3-paramiko`, `python3-scapy` | Installed on system `python3` | Installed on `/usr/bin/python3` only | `scapy` works for offline packet crafting/parsing only; raw sockets fail under `--cap-drop ALL` |
 | `nuclei`, `httpx`, `subfinder`, `katana`, `dalfox`, `sqlmap` | Installed (same pinned releases/templates as panel) | Installed | Worker image bakes `/opt/sqlmap` + `/opt/nuclei-templates` and sets `NUCLEI_TEMPLATES_DIR`; ffuf is built in the worker image |
 | `bbot`, `hashcat`, `john` | Not installed by default | Installed | Panel-only by default; verify with `command -v` |
@@ -323,8 +324,9 @@ Every core ARTEX security control remains enforced in `redteam` mode:
   passive sniffing, and tools like `masscan` cannot run inside `--cap-drop ALL` worker
   containers.
 - **Proxy-only egress**: worker containers have no default route. Non-HTTP tools that do
-  not natively honor `HTTP_PROXY` / `ALL_PROXY` must be wrapped with a proxy connector
-  (such as `socat` or `ssh -o ProxyCommand=...`) or run over an authorized pivot.
+  not natively honor `HTTP_PROXY` / `ALL_PROXY` should be run through `artex-proxy-run <cmd>`
+  (proxychains4, deriving the task proxy from `ALL_PROXY`/`HTTP_PROXY`), wrapped with a proxy
+  connector (`socat`, `ssh -o ProxyCommand=...`) or run over an authorized pivot.
 - **SOCKS5 traffic is not MITM-recorded**: the task egress proxy enforces scope and logs
   connections in `egress.jsonl`, but non-HTTP SOCKS5 traffic is not stored in the HTTP
   traffic capture store. Non-HTTP findings must therefore rely on verbatim `tool_output`

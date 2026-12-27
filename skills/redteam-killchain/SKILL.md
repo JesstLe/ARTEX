@@ -91,10 +91,10 @@ egress through the task proxy (`HTTP_PROXY`/`HTTPS_PROXY` `:3128`, `ALL_PROXY` S
 |---|---|---|---|
 | `nmap` | `/usr/local/bin/nmap` ARTEX SOCKS5 TCP-connect shim (single host, no scripts, no ranges, no SYN/UDP) | Full `/usr/bin/nmap` | Stock `/usr/bin/nmap` fails in worker (`net-unreach`); always use PATH `nmap` |
 | `curl`, `wget`, `ffuf`, `dig` | Installed | Installed | HTTP(S) goes through task proxy and recording proxy when capture is enabled |
-| `hydra`, `ncrack`, `sshpass` | Installed | Installed | No direct route in worker; verify proxy/SOCKS support per protocol before relying on output |
-| `smbclient`, `ldap-utils`, `krb5-user`, `socat` | Installed | Not installed by default (verify with `command -v`) | Require proxy-aware invocation or an in-scope pivot; raw sockets are unavailable |
+| `hydra`, `ncrack`, `sshpass` | Installed | Installed | No direct route in worker; run via `artex-proxy-run <cmd>` (proxychains4 through the task proxy) |
+| `smbclient`, `ldap-utils`, `krb5-user`, `socat`, `proxychains4` | Installed | Not installed by default (verify with `command -v`) | No direct route in worker: use `artex-proxy-run <cmd>` (proxychains4) or an in-scope pivot; raw sockets are unavailable |
 | `python3-impacket`, `python3-paramiko`, `python3-scapy` | Installed for system `python3` | Installed for `/usr/bin/python3` only | `scapy` packet crafting works offline, but raw socket send/sniff fails without `CAP_NET_RAW` |
-| `nuclei`, `httpx`, `subfinder`, `katana`, `dalfox`, `sqlmap`, `bbot` | Not installed by default (verify with `command -v`) | Installed | Do not assume panel-only binaries exist inside the worker container |
+| `nuclei`, `httpx`, `subfinder`, `katana`, `dalfox`, `sqlmap` | Installed (pinned, same as panel) | Installed | `nuclei` templates at `/opt/nuclei-templates`; `bbot` remains panel-only (verify `command -v`) |
 | `masscan`, `arp-scan`, `netdiscover` | Not installed (raw sockets blocked) | `arp-scan`, `netdiscover` installed (`masscan` not installed) | Raw-packet and L2 scanners cannot run inside `--cap-drop ALL` workers |
 
 ## Completion self-check

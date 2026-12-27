@@ -88,10 +88,10 @@ commands run in the per-task worker container (`artex-worker`) with no default r
 |---|---|---|---|
 | `curl`, `wget` | Installed | Installed | HTTP(S) authentication checks go through task proxy and recording proxy (when capture is enabled) |
 | `openssh-client`, `sshpass` | Installed | Installed | Use `ProxyCommand` (for example via `nc` or `socat` over SOCKS5) to reach scoped hosts through the task proxy |
-| `hydra`, `ncrack` | Installed | Installed | Verify protocol proxy support; direct connections fail in worker without a default route |
-| `smbclient`, `ldap-utils`, `krb5-user` | Installed | Not installed by default (verify with `command -v`) | No direct route in worker; require proxy-aware transport or an authorized in-scope pivot |
+| `hydra`, `ncrack` | Installed | Installed | No default route in worker: run via `artex-proxy-run hydra ...` / `artex-proxy-run ncrack ...` (proxychains4 through the task proxy) |
+| `smbclient`, `ldap-utils`, `krb5-user` | Installed | Not installed by default (verify with `command -v`) | No direct route in worker; run via `artex-proxy-run smbclient ...` etc. or an authorized in-scope pivot |
 | `python3-impacket`, `python3-paramiko` | Installed for system `python3` | Installed for `/usr/bin/python3` only | Support proxy-tunneled Python clients for scoped SMB, LDAP, Kerberos, and SSH validation |
-| `socat`, `nc` (`netcat-openbsd`) | Installed | `netcat-openbsd` installed (`socat` verify with `command -v`) | Useful as proxy connectors for TCP authentication clients inside the worker |
+| `socat`, `nc` (`netcat-openbsd`), `proxychains4` | Installed | `netcat-openbsd` installed (`socat`/`proxychains4` verify) | `artex-proxy-run <cmd>` wraps non-proxy-aware TCP clients through the task SOCKS5/HTTP proxy |
 | `hashcat`, `john`, `ssh-audit` | Not installed by default (verify with `command -v`) | Installed | Do not assume panel-only binaries exist inside the worker container |
 | `nmap` | `/usr/local/bin/nmap` SOCKS5 TCP-connect shim | Full `/usr/bin/nmap` | Worker shim supports TCP connect only (no NSE auth scripts, no ranges, no SYN/UDP); stock `/usr/bin/nmap` fails (`net-unreach`) |
 

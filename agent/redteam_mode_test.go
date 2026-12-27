@@ -42,7 +42,7 @@ func TestRedTeamPromptRules(t *testing.T) {
 			t.Errorf("worker rule missing %q", want)
 		}
 	}
-	if p != plannerRedTeamRule || w != workerRedTeamRule {
+	if p != plannerRedTeamRule || w != workerRedTeamRule+workerEgressNote {
 		t.Fatal("helpers returned different rules than the constants")
 	}
 }

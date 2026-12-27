@@ -1,0 +1,58 @@
+#!/bin/sh
+# artex-proxy-run — run a non-proxy-aware worker command through the task's
+# egress SOCKS5/HTTP proxy using proxychains4. The worker container has no
+# default route: tools that ignore HTTP_PROXY/ALL_PROXY (hydra, ncrack,
+# smbclient, ldapsearch, impacket scripts, plain nc, ssh without ProxyCommand,
+# ...) need this wrapper.
+#
+# Usage: artex-proxy-run <command> [args...]
+set -eu
+if [ "$#" -eq 0 ]; then
+  echo "usage: artex-proxy-run <command> [args...]" >&2
+  exit 2
+fi
+proxy="${ALL_PROXY:-${all_proxy:-}}"
+if [ -z "$proxy" ]; then
+  proxy="${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}"
+fi
+if [ -z "$proxy" ]; then
+  echo "artex-proxy-run: no task proxy in environment (ALL_PROXY/HTTP_PROXY)" >&2
+  exit 2
+fi
+case "$proxy" in
+  socks5h://*) scheme=socks5; rest=${proxy#socks5h://} ;;
+  socks5://*)  scheme=socks5; rest=${proxy#socks5://} ;;
+  http://*)    scheme=http;   rest=${proxy#http://} ;;
+  https://*)   scheme=http;   rest=${proxy#https://} ;;
+  *) echo "artex-proxy-run: unsupported proxy scheme" >&2; exit 2 ;;
+esac
+rest=${rest%%/*}
+case "$rest" in
+  *@*) rest=${rest##*@} ;;
+esac
+host=${rest%:*}
+port=${rest##*:}
+if [ -z "$host" ] || [ -z "$port" ] || [ "$host" = "$port" ]; then
+  echo "artex-proxy-run: invalid proxy address in environment" >&2
+  exit 2
+fi
+conf="${TMPDIR:-/tmp}/artex-proxychains-$$.conf"
+if ! ( : > "$conf" ) 2>/dev/null; then
+  mkdir -p /workspace/.artex-tmp 2>/dev/null || true
+  conf="/workspace/.artex-tmp/artex-proxychains-$$.conf"
+fi
+trap 'rm -f "$conf"' EXIT HUP INT TERM
+cat > "$conf" <<CONF
+strict_chain
+proxy_dns
+remote_dns_subnet 224
+tcp_read_time_out 15000
+tcp_connect_time_out 8000
+[ProxyList]
+$scheme $host $port
+CONF
+if ! command -v proxychains4 >/dev/null 2>&1; then
+  echo "artex-proxy-run: proxychains4 is not installed in this image" >&2
+  exit 127
+fi
+exec proxychains4 -q -f "$conf" "$@"
