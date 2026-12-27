@@ -3100,5 +3100,12 @@
   "User": "Utilisateur",
   "Stealth": "Furtif",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "0,5 req/s par hôte (rafale 2), 1 en vol par hôte, 4 au total, jitter jusqu'à 250 ms, GET identiques d'une tâche mis en cache 120 s, jusqu'à 3 nouvelles tentatives sur 429/503.",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Séparez plusieurs proxies par | (jusqu'à 16) pour faire tourner la sortie par requête/dial ; utilisez un seul proxy pour les flux liés à une IP."
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Séparez plusieurs proxies par | (jusqu'à 16) pour faire tourner la sortie par requête/dial ; utilisez un seul proxy pour les flux liés à une IP.",
+  "Red-team kill chain": "Chaîne d'attaque de l'équipe rouge",
+  "Total": "Total",
+  "Active sessions": "Sessions actives",
+  "Lost sessions": "Sessions perdues",
+  "Closed sessions": "Sessions fermées",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "Compteurs par phase issus des étiquettes de phase des intentions et du résumé du registre des sessions.",
+  "Exhausted": "Épuisé"
 }

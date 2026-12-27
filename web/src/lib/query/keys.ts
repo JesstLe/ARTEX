@@ -71,4 +71,5 @@ export const queryKeys = {
   readSkillFile: (name: string, file: string) => ["readSkillFile", name, file] as const,
   taskJepa: (taskId: string) => ["taskJepa", taskId] as const,
   taskRedTeamSessions: (taskId: string) => ["taskRedTeamSessions", taskId] as const,
+  taskRedTeamKillchain: (taskId: string) => ["taskRedTeamKillchain", taskId] as const,
 };

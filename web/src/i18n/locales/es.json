@@ -3100,5 +3100,12 @@
   "User": "Usuario",
   "Stealth": "Sigiloso",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "0,5 req/s por host (ráfaga 2), 1 en vuelo por host, 4 en total, jitter hasta 250 ms, GET idénticos de una tarea en caché 120 s, hasta 3 reintentos en 429/503.",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Separa varios proxies con | (hasta 16) para rotar la salida por petición/dial; usa un solo proxy para flujos vinculados a IP."
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Separa varios proxies con | (hasta 16) para rotar la salida por petición/dial; usa un solo proxy para flujos vinculados a IP.",
+  "Red-team kill chain": "Cadena de ataque del equipo rojo",
+  "Total": "Total",
+  "Active sessions": "Sesiones activas",
+  "Lost sessions": "Sesiones perdidas",
+  "Closed sessions": "Sesiones cerradas",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "Contadores por fase a partir de las etiquetas de fase de las intenciones y el resumen del registro de sesiones.",
+  "Exhausted": "Agotado"
 }

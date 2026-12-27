@@ -1,4 +1,4 @@
-import type { LLMCachePolicy, LLMPolicyInput, RedTeamSession } from "@/lib/types";
+import type { LLMCachePolicy, LLMPolicyInput, RedTeamKillchainView, RedTeamSession } from "@/lib/types";
 
 // Real backend client. /api/* is proxied to the Go backend (next.config rewrites).
 // Returns the domain types in lib/types.ts. Shapes match the backend handlers;
@@ -671,6 +671,12 @@ export const api = {
   // ---- Redteam foothold/session ledger (redteam task mode; read-only) ----
   taskRedTeamSessions: (id: string) =>
     get<{ sessions: RedTeamSession[] | null }>(`/tasks/${id}/redteam/sessions`).then((r) => arr(r.sessions)),
+  // ---- Red-team kill-chain phase counters (read-only) ----
+  taskRedTeamKillchain: (id: string) =>
+    get<Partial<RedTeamKillchainView> | null>(`/tasks/${id}/redteam/killchain`).then((r) => ({
+      phases: arr(r?.phases),
+      sessions: r?.sessions ?? { active: 0, lost: 0, closed: 0, total: 0 },
+    })),
 
   // Test scope list of this task (including scopes inherited from source tasks).
   taskScope: (id: string) => get<{ scope: TaskScopeRow[]; egress: TaskEgressGrant[] }>(`/tasks/${id}/scope`),

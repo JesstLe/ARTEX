@@ -3100,5 +3100,12 @@
   "User": "Kullanıcı",
   "Stealth": "Gizli",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "Ana makine başına 0,5 istek/sn (patlama 2), ana makine başına 1 uçuşta, toplam 4, 250 ms'ye kadar jitter, bir görevin aynı GET'leri 120 sn önbellekte, 429/503 için en fazla 3 yeniden deneme.",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Çıkışı istek/dial başına döndürmek için birden fazla proxy'yi | ile ayırın (en fazla 16); IP'ye bağlı akışlar için tek bir proxy kullanın."
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Çıkışı istek/dial başına döndürmek için birden fazla proxy'yi | ile ayırın (en fazla 16); IP'ye bağlı akışlar için tek bir proxy kullanın.",
+  "Red-team kill chain": "Kırmızı takım saldırı zinciri",
+  "Total": "Toplam",
+  "Active sessions": "Etkin oturumlar",
+  "Lost sessions": "Kayıp oturumlar",
+  "Closed sessions": "Kapatılan oturumlar",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "Intent faz etiketlerinden ve dayanak/oturum defteri özetinden faz sayaçları.",
+  "Exhausted": "Tükendi"
 }

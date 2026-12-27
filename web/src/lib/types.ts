@@ -2145,3 +2145,21 @@ export interface RedTeamSession {
   created_at: string;
   updated_at: string;
 }
+
+// Per-phase intent counters of a redteam task (GET /api/tasks/{id}/redteam/killchain).
+export interface RedTeamKillchainPhase {
+  phase: string;
+  total: number;
+  open: number;
+  running: number;
+  paused: number;
+  done: number;
+  blocked: number;
+  exhausted: number;
+  stopped: number;
+}
+
+export interface RedTeamKillchainView {
+  phases: RedTeamKillchainPhase[];
+  sessions: { active: number; lost: number; closed: number; total: number };
+}

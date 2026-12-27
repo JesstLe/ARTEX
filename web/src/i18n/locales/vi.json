@@ -3100,5 +3100,12 @@
   "User": "Người dùng",
   "Stealth": "Tàng hình",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "0,5 yêu cầu/s mỗi host (burst 2), 1 đang xử lý mỗi host, tổng 4, jitter tối đa 250 ms, các GET giống nhau của một tác vụ được lưu đệm 120 giây, tối đa 3 lần thử lại khi 429/503.",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Phân tách nhiều proxy bằng | (tối đa 16) để xoay vòng lối ra mỗi yêu cầu/lượt quay số; dùng một proxy cho các luồng gắn với IP."
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Phân tách nhiều proxy bằng | (tối đa 16) để xoay vòng lối ra mỗi yêu cầu/lượt quay số; dùng một proxy cho các luồng gắn với IP.",
+  "Red-team kill chain": "Chuỗi tấn công đội đỏ",
+  "Total": "Tổng",
+  "Active sessions": "Phiên đang hoạt động",
+  "Lost sessions": "Phiên bị mất",
+  "Closed sessions": "Phiên đã đóng",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "Bộ đếm theo pha từ thẻ pha của ý định và tóm tắt sổ phiên điểm trú.",
+  "Exhausted": "Hết hạn mức"
 }

@@ -3100,5 +3100,12 @@
   "User": "使用者",
   "Stealth": "隱身 / 極低速",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "每主機 0.5 請求/秒（突發 2），每主機 1 個並行，全域 4，抖動最高 250 毫秒，同一任務的相同 GET 快取 120 秒，429/503 最多重試 3 次。",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "用 | 分隔多個代理（最多 16 個）可依請求/撥號輪換出口；綁定 IP 的流程請使用單一代理。"
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "用 | 分隔多個代理（最多 16 個）可依請求/撥號輪換出口；綁定 IP 的流程請使用單一代理。",
+  "Red-team kill chain": "紅隊殺傷鏈",
+  "Total": "總計",
+  "Active sessions": "活躍會話",
+  "Lost sessions": "遺失會話",
+  "Closed sessions": "已關閉會話",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "來自意圖階段標籤與據點/會話帳本摘要的階段計數。",
+  "Exhausted": "已耗盡"
 }

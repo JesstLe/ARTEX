@@ -3100,5 +3100,12 @@
   "User": "Pengguna",
   "Stealth": "Sangat senyap",
   "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "0,5 req/s per host (burst 2), 1 berjalan per host, 4 total, jitter hingga 250 md, GET identik suatu tugas di-cache 120 dtk, hingga 3 percobaan ulang pada 429/503.",
-  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Pisahkan beberapa proxy dengan | (hingga 16) untuk merotasi keluar per permintaan/dial; gunakan satu proxy untuk alur yang terikat IP."
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Pisahkan beberapa proxy dengan | (hingga 16) untuk merotasi keluar per permintaan/dial; gunakan satu proxy untuk alur yang terikat IP.",
+  "Red-team kill chain": "Rantai serangan tim merah",
+  "Total": "Total",
+  "Active sessions": "Sesi aktif",
+  "Lost sessions": "Sesi hilang",
+  "Closed sessions": "Sesi ditutup",
+  "Phase counters from intent phase tags and the foothold/session ledger summary.": "Penghitung per fase dari tag fase intent dan ringkasan buku sesi pijakan.",
+  "Exhausted": "Habis"
 }

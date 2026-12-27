@@ -808,6 +808,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       </Card>
       <TaskInterceptRulesCard taskId={taskId} />
       <RedTeamSessionsCard taskId={taskId} enabled={task?.task_mode === "redteam"} />
+      <RedTeamKillchainCard taskId={taskId} enabled={task?.task_mode === "redteam"} />
       {task?.task_mode === "coverage" && frontier && (
         <Card>
           <CardHeader>
@@ -2159,6 +2160,80 @@ function RedTeamSessionsCard({ taskId, enabled }: { taskId: string; enabled: boo
             </table>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// Red-team kill-chain counters: intents per workflow phase/state and the
+// foothold/session ledger totals. Read-only, polled while the Overview tab lives.
+function RedTeamKillchainCard({ taskId, enabled }: { taskId: string; enabled: boolean }) {
+  const chainQuery = useQuery({
+    queryKey: queryKeys.taskRedTeamKillchain(taskId),
+    queryFn: () => api.taskRedTeamKillchain(taskId),
+    enabled,
+    refetchInterval: 5000,
+  });
+  if (!enabled) return null;
+  const phases = chainQuery.data?.phases ?? [];
+  const sessions = chainQuery.data?.sessions ?? { active: 0, lost: 0, closed: 0, total: 0 };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ShieldCheckIcon className="size-4 text-primary" /> {t("Red-team kill chain")}
+        </CardTitle>
+        <CardDescription>
+          {t("Phase counters from intent phase tags and the foothold/session ledger summary.")}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b text-start text-muted-foreground">
+                <th className="py-1 pe-3 text-start font-medium">{t("Phase")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Total")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Open")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Running")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Paused")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Done")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Blocked")}</th>
+                <th className="py-1 pe-3 text-end font-medium">{t("Exhausted")}</th>
+                <th className="py-1 text-end font-medium">{t("Stopped")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {phases.map((p) => (
+                <tr key={p.phase} className="border-b last:border-0">
+                  <td className="py-1 pe-3 font-mono">{p.phase}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.total}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.open}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.running}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.paused}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.done}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.blocked}</td>
+                  <td className="py-1 pe-3 text-end tabular-nums">{p.exhausted}</td>
+                  <td className="py-1 text-end tabular-nums">{p.stopped}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>
+            {t("Active sessions")}: <span className="tabular-nums">{sessions.active}</span>
+          </span>
+          <span>
+            {t("Lost sessions")}: <span className="tabular-nums">{sessions.lost}</span>
+          </span>
+          <span>
+            {t("Closed sessions")}: <span className="tabular-nums">{sessions.closed}</span>
+          </span>
+          <Badge variant="outline">
+            {t("Sessions")}: <span className="tabular-nums">{sessions.total}</span>
+          </Badge>
+        </div>
       </CardContent>
     </Card>
   );

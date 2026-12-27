@@ -99,9 +99,13 @@ a per-task session ledger:
 - **REST API (`GET /api/tasks/{id}/redteam/sessions`)**: returns the task's recorded
   footholds and sessions from `task_rt_sessions` for operator visibility, audit review,
   and cleanup tracking.
-- **Task Overview panel**: a redteam task's Overview tab shows a read-only
-  "Red-team footholds & sessions" card backed by the same endpoint (host, port,
-  protocol, kind, account, privilege, pivot source, status, redacted notes, update time).
+- **REST API (`GET /api/tasks/{id}/redteam/killchain`)**: returns per-phase intent
+  counters (recon, exploit, foothold, privesc, lateral, persistence, objective, untagged;
+  total/open/running/paused/done/blocked/exhausted/stopped) plus the session status summary.
+- **Task Overview panel**: a redteam task's Overview tab shows read-only
+  "Red-team footholds & sessions" and "Red-team kill chain" cards backed by these
+  endpoints (host, port, protocol, kind, account, privilege, pivot source, status,
+  redacted notes, update time; phase counters and active/lost/closed session totals).
 
 ## Planner and worker red-team prompt rules
 
