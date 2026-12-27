@@ -134,7 +134,7 @@ In `redteam` mode, planner and worker system guidance emphasizes:
 
 ## Shipped red-team skills
 
-Six built-in skills under `skills/` support `redteam` mode:
+Seven built-in skills under `skills/` support `redteam` mode:
 
 | Skill | Role |
 | --- | --- |
@@ -144,6 +144,7 @@ Six built-in skills under `skills/` support `redteam` mode:
 | `skills/redteam-exploitation` | Minimal, reversible vulnerability validation, `report_finding` evidence binding, and foothold registration |
 | `skills/redteam-post-exploitation` | Local privilege boundary verification, scoped lateral movement/pivoting, ROE-gated persistence documentation, and objective proof |
 | `skills/redteam-stealth` | Low-footprint operation: noise profiles, egress/source-address hygiene, User-Agent/header hygiene, minimal request side effects, callback separation and cleanup |
+| `skills/pqc-crypto-audit` | Post-quantum TLS readiness: hybrid ML-KEM support, classical fallback/downgrade, certificate algorithms and harvest-now-decrypt-later exposure via `pqc_probe` |
 
 
 ## Stealth and operational security
@@ -287,7 +288,9 @@ installed.
 | `hydra`, `ncrack`, `sshpass`, `openssh-client` | Installed | Installed | No direct route in worker; clients must use the task proxy (`ProxyCommand`, HTTP/SOCKS5) or an in-scope pivot |
 | `smbclient`, `ldap-utils`, `krb5-user`, `socat` | Installed | Not installed by default | Added to `Dockerfile.worker` for Debian bookworm (`amd64` + `arm64`); require proxy-aware transport or a pivot |
 | `python3-impacket`, `python3-paramiko`, `python3-scapy` | Installed on system `python3` | Installed on `/usr/bin/python3` only | `scapy` works for offline packet crafting/parsing only; raw sockets fail under `--cap-drop ALL` |
-| `nuclei`, `httpx`, `subfinder`, `katana`, `dalfox`, `sqlmap`, `bbot`, `hashcat`, `john` | Not installed by default | Installed | Panel-only by default; verify with `command -v` |
+| `nuclei`, `httpx`, `subfinder`, `katana`, `dalfox`, `sqlmap` | Installed (same pinned releases/templates as panel) | Installed | Worker image bakes `/opt/sqlmap` + `/opt/nuclei-templates` and sets `NUCLEI_TEMPLATES_DIR`; ffuf is built in the worker image |
+| `bbot`, `hashcat`, `john` | Not installed by default | Installed | Panel-only by default; verify with `command -v` |
+| `pqc_probe` (built-in tool) | Built-in worker tool (Go, sandboxed egress) | — | Read-only TLS handshakes for PQC readiness; uses target gate + sandbox egress dialer |
 | `masscan`, `arp-scan`, `netdiscover` | Not installed | `arp-scan`, `netdiscover` installed (`masscan` not installed) | Omitted from worker because `--cap-drop ALL` and internal-only networking prevent raw-socket/L2 scanning |
 
 ## Security boundaries that never relax
