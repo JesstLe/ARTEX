@@ -134,6 +134,12 @@ services:
       # Noise profile for target requests: off (default) | quiet | balanced | aggressive.
       ARTEX_NOISE_PROFILE: ${ARTEX_NOISE_PROFILE:-}
       ARTEX_TARGET_USER_AGENT: ${ARTEX_TARGET_USER_AGENT:-}
+      # Stealth layer (see docs/OPS.md, docs/redteam-mode.md).
+      ARTEX_TARGET_USER_AGENTS: ${ARTEX_TARGET_USER_AGENTS:-}
+      ARTEX_TARGET_HEADERS: ${ARTEX_TARGET_HEADERS:-}
+      ARTEX_TLS_PROFILE: ${ARTEX_TLS_PROFILE:-}
+      ARTEX_BROWSER_STEALTH: ${ARTEX_BROWSER_STEALTH:-}
+      ARTEX_BROWSER_USER_AGENT: ${ARTEX_BROWSER_USER_AGENT:-}
       # Slow down on a host that answers with rate limits (default on; off to disable).
       ARTEX_TARGET_BACKOFF: ${ARTEX_TARGET_BACKOFF:-}
       # "Not found" answers in a row that mark a sterile path sweep (default 400; off to disable).
@@ -277,6 +283,12 @@ services:
       # Runners up to 0.7.2 ignore this setting, and tasks then connect directly:
       # set ARTEX_IMAGE_TAG to a newer release with it (docs/SANDBOX.md).
       ARTEX_EGRESS_UPSTREAM_PROXY: ${ARTEX_EGRESS_UPSTREAM_PROXY:-}
+      ARTEX_EGRESS_UPSTREAM_PROXIES: ${ARTEX_EGRESS_UPSTREAM_PROXIES:-}
+      ARTEX_KUBE_UPSTREAM_PROXY_CIDRS: ${ARTEX_KUBE_UPSTREAM_PROXY_CIDRS:-}
+      ARTEX_BROWSER_STEALTH: ${ARTEX_BROWSER_STEALTH:-}
+      ARTEX_BROWSER_USER_AGENT: ${ARTEX_BROWSER_USER_AGENT:-}
+      ARTEX_TARGET_USER_AGENTS: ${ARTEX_TARGET_USER_AGENTS:-}
+      ARTEX_TARGET_USER_AGENT: ${ARTEX_TARGET_USER_AGENT:-}
       ARTEX_WORKER_KVM: ${ARTEX_WORKER_KVM:-}
       ARTEX_WORKER_KVM_GID: ${ARTEX_WORKER_KVM_GID:-}
       ARTEX_WORKER_MEMORY_MIB: ${ARTEX_WORKER_MEMORY_MIB:-}

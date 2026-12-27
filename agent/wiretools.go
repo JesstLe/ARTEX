@@ -119,13 +119,21 @@ func WithWireUpstreamProxy(ctx context.Context, proxy string) context.Context {
 	return context.WithValue(ctx, wireUpstreamProxyKey{}, proxy)
 }
 
-// WireUpstreamProxyFrom returns the global egress proxy configured for ctx.
+// WireUpstreamProxyFrom returns the global egress proxy configured for ctx. A
+// '|'-separated list setting is resolved to one member (random per call) so the
+// wire dialer always receives one URL.
 func WireUpstreamProxyFrom(ctx context.Context) string {
+	var p string
 	if rt := wireRuntimeFrom(ctx); rt != nil {
-		return strings.TrimSpace(rt.UpstreamProxy())
+		p = strings.TrimSpace(rt.UpstreamProxy())
+	} else {
+		p, _ = ctx.Value(wireUpstreamProxyKey{}).(string)
+		p = strings.TrimSpace(p)
 	}
-	p, _ := ctx.Value(wireUpstreamProxyKey{}).(string)
-	return strings.TrimSpace(p)
+	if strings.Contains(p, "|") {
+		return traffic.PickProxyURL(p)
+	}
+	return p
 }
 
 type desyncProbeInput struct {

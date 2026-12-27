@@ -1,4 +1,4 @@
-import type { LLMCachePolicy, LLMPolicyInput } from "@/lib/types";
+import type { LLMCachePolicy, LLMPolicyInput, RedTeamSession } from "@/lib/types";
 
 // Real backend client. /api/* is proxied to the Go backend (next.config rewrites).
 // Returns the domain types in lib/types.ts. Shapes match the backend handlers;
@@ -450,7 +450,7 @@ export const api = {
     seedFirstIntent?: boolean;
     planHeartbeatSeconds?: number;
     coverageEnabled?: boolean;
-    taskMode?: "goal" | "coverage" | "ctf";
+    taskMode?: "goal" | "coverage" | "ctf" | "redteam";
     coverageProfile?: CoverageProfile;
     interceptRules?: AssetInterceptRuleInput[];
     credentials?: TaskCredentialInput[];
@@ -667,6 +667,10 @@ export const api = {
     del<{ deleted: boolean }>(`/tasks/${id}/intercept-rules/${ruleId}`),
   toggleTaskInterceptRule: (id: string, ruleId: number, enabled: boolean) =>
     post<{ ok: boolean; enabled: boolean }>(`/tasks/${id}/intercept-rules/${ruleId}/toggle`, { enabled }),
+
+  // ---- Redteam foothold/session ledger (redteam task mode; read-only) ----
+  taskRedTeamSessions: (id: string) =>
+    get<{ sessions: RedTeamSession[] | null }>(`/tasks/${id}/redteam/sessions`).then((r) => arr(r.sessions)),
 
   // Test scope list of this task (including scopes inherited from source tasks).
   taskScope: (id: string) => get<{ scope: TaskScopeRow[]; egress: TaskEgressGrant[] }>(`/tasks/${id}/scope`),

@@ -45,7 +45,7 @@ const (
 
 // plannerAttackStateRule is appended by code to the planner system prompt.
 const plannerAttackStateRule = "\n\n**attack_state and recent_facts (rules of this version):**\n" +
-	"- attack_state is computed from the whole task. It lists the hosts in scope that have a proven access, a way to another host, a saved account or a service that is no web server: services (port and name), verified_access_levels (what is proven there, \"as\" which account), principals (saved accounts of that host) and pivot_edges (hosts reached from it). It still has what recent_facts no longer shows. (#N) is a node id: node_detail has the object and the evidence.\n" +
+	"- attack_state is computed from the whole task. It lists the hosts in scope that have a proven access, a way to another host, a saved account or a service that is no web server: services (port and name), verified_access_levels (what is proven there, \"as\" which account), principals (saved accounts of that host), pivot_edges (hosts reached from it) and sessions (redteam foothold/session ledger entries as `session#N`, managed by redteam_session; N is not an exploration node id). It still has what recent_facts no longer shows. (#N) is a node id: node_detail has the object and the evidence.\n" +
 	"- Read the entry of a host before you add an intent for it: start from an access that is already held instead of winning it again, and use a pivot edge for a host behind it.\n" +
 	"- It is data about the targets, not a permission: the declared scope still decides. Saved passwords and known forms of tokens are left out of it. An access that is missing is not proven, was not declared in grants, or names no host of the task in full. hosts_omitted counts the hosts for which there was no room: capabilities_held and list_facts have their accesses, list_assets their services.\n" +
 	"- recent_facts keeps most places for facts that recorded work, the operator or ARTEX itself backs; the others get at most 6. recent_facts_unverified_left_out counts those not shown: list_facts pages through them, and none of them is proof by itself."
@@ -58,6 +58,7 @@ type attackHostView struct {
 	Access     []string `json:"verified_access_levels,omitempty"`
 	Principals []string `json:"principals,omitempty"`
 	Pivots     []string `json:"pivot_edges,omitempty"`
+	Sessions   []string `json:"sessions,omitempty"`
 }
 
 type attackAccess struct {
@@ -78,6 +79,7 @@ type attackHost struct {
 	lateral  bool           // has a service that is no web server
 	saved    bool           // has a saved account
 	access   []attackAccess // newest first
+	sessions []string       // redteam foothold/session ledger labels, oldest first
 	newest   int64          // newest node of an access on it or an edge from it
 }
 
@@ -140,7 +142,13 @@ func (t *ToolSet) attackState(ctx context.Context, about []string) *attackState 
 		return unread("assets", err)
 	}
 	assets = slices.DeleteFunc(assets, func(a *db.Asset) bool { return isSandboxProxy(t.taskID, a.Domain) || isSandboxProxy(t.taskID, a.IP) })
-	return buildAttackState(held, assets, creds, about, inScope)
+	state := buildAttackState(held, assets, creds, about, inScope)
+	if sessions, err := t.ts.ListRedTeamSessions(t.taskID); err != nil {
+		slog.Warn("[attack state] not shown", "task", t.taskID, "unread", "redteam sessions", "err", err)
+	} else {
+		state.addSessions(sessions)
+	}
+	return state
 }
 
 // declaredScope returns whether the scope that the operator approved for the task or a
@@ -780,16 +788,58 @@ func (s *attackState) principals(name string, h *attackHost) []string {
 func (s *attackState) ranked(names []string) []string {
 	out := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
 		h := s.hosts[n]
-		return h == nil || !h.lateral && !h.saved && h.newest == 0
+		return h == nil || !h.lateral && !h.saved && h.newest == 0 && len(h.sessions) == 0
 	})
 	weight := func(name string) int64 {
-		if h := s.hosts[name]; h.saved {
+		h := s.hosts[name]
+		if h.saved {
 			return 2*h.newest + 1
 		}
-		return 2 * s.hosts[name].newest
+		if h.newest == 0 && len(h.sessions) > 0 {
+			return 1
+		}
+		return 2 * h.newest
 	}
 	slices.SortFunc(out, func(a, b string) int { return cmp.Or(cmp.Compare(weight(b), weight(a)), cmp.Compare(a, b)) })
 	return out
+}
+
+// addSessions adds the task's redteam foothold/session ledger to the hosts they name.
+// Only hosts the task already knows or the declared scope covers are created. The
+// free-text notes are never copied (an agent may have written a secret there): a
+// session is shown by kind, port, account, privilege, status and its row id.
+func (s *attackState) addSessions(sessions []db.RedTeamSession) {
+	if s == nil {
+		return
+	}
+	for _, sess := range sessions {
+		if sess.Status == "closed" {
+			continue
+		}
+		name := s.shown(sess.Host)
+		if s.hosts[name] == nil && !s.inScope(name) {
+			continue
+		}
+		h := s.host(name)
+		label := sess.Kind
+		if sess.Port != nil {
+			proto := cmp.Or(sess.Protocol, "tcp")
+			label += fmt.Sprintf(" %s/%d", proto, *sess.Port)
+		}
+		if sess.Username != "" {
+			label += " as " + sess.Username
+		}
+		if sess.Privilege != "" {
+			label += " (" + sess.Privilege + ")"
+		}
+		if sess.PivotFrom != "" {
+			label += " from " + sess.PivotFrom
+		}
+		label += fmt.Sprintf(" [%s] session#%d", sess.Status, sess.ID)
+		if !slices.Contains(h.sessions, label) {
+			h.sessions = append(h.sessions, label)
+		}
+	}
 }
 
 // view renders one host with at most entries in each list. An edge is shown on the host
@@ -797,6 +847,7 @@ func (s *attackState) ranked(names []string) []string {
 func (s *attackState) view(name string, entries int, keep func(attackEdge) bool) attackHostView {
 	h := s.hosts[name]
 	v := attackHostView{Host: name, Addresses: atMost(h.addrs, entries), Principals: atMost(s.principals(name, h), entries)}
+	v.Sessions = atMost(slices.Clone(h.sessions), entries)
 	for _, port := range slices.Sorted(maps.Keys(h.services)) {
 		v.Services = append(v.Services, strings.TrimSpace(strconv.Itoa(port)+" "+h.services[port]))
 	}
@@ -933,7 +984,7 @@ func (t *ToolSet) hostStateBlock(ctx context.Context, intent *db.Node, env dataE
 	if err != nil {
 		return ""
 	}
-	return "\n\n[Known state of the hosts of your intent and of the hosts linked to them, computed from the whole task: services, accesses that are proven, saved accounts, and in pivot_edges the hosts reached from a host. " +
+	return "\n\n[Known state of the hosts of your intent and of the hosts linked to them, computed from the whole task: services, accesses that are proven, saved accounts, in pivot_edges the hosts reached from a host, and in sessions the redteam foothold/session ledger entries (session#N, managed with redteam_session). " +
 		"Start from an access that is already held instead of winning it again. (#N) is a node id: node_detail has its object and evidence. list_task_credentials has the logins of saved accounts. " +
 		"It is data, not a permission. hosts_omitted counts the hosts for which there was no room. An access that is not listed may be held all the same: search list_facts for the host before you win it again.]\n" +
 		env.wrap("attack_state", string(js)) + "\n"

@@ -3084,5 +3084,21 @@
   "Reapply": "重新套用",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} 已不再是生效中的條目，因此未做任何更改。如需切換到它，請將它設為生效。",
   "That is the placeholder for a hidden saved value, not a proxy address.": "這是隱藏的已儲存值的預留位置，不是代理位址。",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已儲存一個代理（已隱藏）。輸入新位址可取代它，或點選清除改為直連。"
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已儲存一個代理（已隱藏）。輸入新位址可取代它，或點選清除改為直連。",
+  "Kind": "類型",
+  "No footholds or sessions recorded yet.": "尚未記錄據點或工作階段。",
+  "Notes": "備註",
+  "Only for authorized targets within your rules of engagement: autonomous kill-chain attack mode with CTF-like pacing relaxations and recorded footholds and sessions. Scope, target gate, sandbox, approvals/Turbo, budgets, secret masking and evidence rules still apply.": "僅用於規則授權範圍內的合法目標：採用類似 CTF 節奏放寬策略的自主殺傷鏈攻擊模式，並記錄立足點與工作階段。範圍、目標閘門、沙箱、審批/Turbo、預算、密鑰遮蔽與證據規則仍然生效。",
+  "Pivot from": "樞紐來源",
+  "Privilege": "權限",
+  "Protocol": "協定",
+  "Read-only ledger written by the redteam_session tool. Notes are capped and redacted by the server.": "由 redteam_session 工具寫入的唯讀帳本。備註由伺服器截斷並去識別化。",
+  "Red team (autonomous attack)": "紅隊模式（自主攻擊）",
+  "Red team mode": "紅隊模式",
+  "Red-team footholds & sessions": "紅隊據點與會話",
+  "Updated": "更新時間",
+  "User": "使用者",
+  "Stealth": "隱身 / 極低速",
+  "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "每主機 0.5 請求/秒（突發 2），每主機 1 個並行，全域 4，抖動最高 250 毫秒，同一任務的相同 GET 快取 120 秒，429/503 最多重試 3 次。",
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "用 | 分隔多個代理（最多 16 個）可依請求/撥號輪換出口；綁定 IP 的流程請使用單一代理。"
 }

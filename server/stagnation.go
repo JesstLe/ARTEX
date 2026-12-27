@@ -267,7 +267,7 @@ func (l *stagnationLink) observed(o traffic.Observed) {
 	contentType := o.RespHeader.Get("Content-Type")
 	sh := jepa.ShapeOf(o.Status, contentType, jepaHeaders(o.RespHeader), o.RespBody, nil)
 	l.countHostRequest(o)
-	relaxed := l.m.ctfTask(o.TaskID)
+	relaxed := l.m.labPacedTask(o.TaskID)
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()

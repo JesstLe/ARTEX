@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"runtime"
 	"sync"
 	"testing"
@@ -18,7 +19,9 @@ func keepProfile(t *testing.T) {
 
 func TestSetProfileConcurrentAndConsistent(t *testing.T) {
 	keepProfile(t)
-	names := []string{"off", "quiet", "balanced", "aggressive"}
+	t.Setenv("ARTEX_TARGET_USER_AGENTS", "")
+	t.Setenv("ARTEX_TARGET_HEADERS", "")
+	names := []string{"off", "stealth", "quiet", "balanced", "aggressive"}
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Go(func() {
@@ -37,7 +40,7 @@ func TestSetProfileConcurrentAndConsistent(t *testing.T) {
 	for _, name := range names {
 		p, _ := ProfileByName(name)
 		g := SetProfile(p)
-		if Current() != g || CurrentProfile().Name != name || Current().Profile() != CurrentProfile() {
+		if Current() != g || CurrentProfile().Name != name || !reflect.DeepEqual(Current().Profile(), CurrentProfile()) {
 			t.Fatalf("after SetProfile(%s): Current=%p want %p, CurrentProfile=%q", name, Current(), g, CurrentProfile().Name)
 		}
 	}
@@ -75,10 +78,12 @@ func (r *recordRT) RoundTrip(req *http.Request) (*http.Response, error) {
 // Off stays a strict passthrough, through Transport and Dynamic alike.
 func TestOffIsPassthroughAfterSetProfile(t *testing.T) {
 	keepProfile(t)
+	t.Setenv("ARTEX_TARGET_USER_AGENTS", "")
+	t.Setenv("ARTEX_TARGET_HEADERS", "")
 	t.Setenv("ARTEX_TARGET_USER_AGENT", "artex-test/1")
 	off, ok := ProfileByName("OFF")
 	if !ok || off.Name != "off" || off.UserAgent != "" {
-		t.Fatalf("ProfileByName(OFF) = %+v %v", off, ok)
+		t.Fatalf("ProfileByName(OFF): name=%q ua=%q ok=%v", off.Name, off.UserAgent, ok)
 	}
 	SetProfile(off)
 	base := &recordRT{}

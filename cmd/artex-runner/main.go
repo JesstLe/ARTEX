@@ -176,6 +176,14 @@ func buildBackend() (sandbox.Backend, error) {
 			return nil, err
 		}
 	}
+	upstreamProxies := strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxies))
+	if upstreamProxies != "" {
+		cleaned, err := sandbox.ParseUpstreamProxies(upstreamProxies)
+		if err != nil {
+			return nil, err
+		}
+		upstreamProxies = strings.Join(cleaned, "|")
+	}
 
 	switch kind := strings.ToLower(envOr(sandbox.EnvRunnerBackend, sandbox.BackendDocker)); kind {
 	case sandbox.BackendDocker:
@@ -200,7 +208,7 @@ func buildBackend() (sandbox.Backend, error) {
 			log.Printf("[runner] %s is not set; ADB protocol traffic on configured endpoints will be refused", sandbox.EnvADBSerial)
 		}
 		captureUpstream := strings.TrimSpace(os.Getenv(sandbox.EnvCaptureUpstream))
-		log.Printf("[runner] backend=docker socket=%s adb_endpoints=%d adb_serial=%t upstream_proxy=%t", sock, len(adbEndpoints), adbSerial != "", upstreamProxy != "")
+		log.Printf("[runner] backend=docker socket=%s adb_endpoints=%d adb_serial=%t upstream_proxy=%t upstream_proxies=%t", sock, len(adbEndpoints), adbSerial != "", upstreamProxy != "", upstreamProxies != "")
 		return sandbox.NewDockerBackend(sandbox.DockerConfig{
 			Landlock:          landlockMode,
 			SocketPath:        sock,
@@ -225,12 +233,10 @@ func buildBackend() (sandbox.Backend, error) {
 			ADBAllowEndpoints: adbEndpoints,
 			ADBSerial:         adbSerial,
 
-			EgressUpstreamProxy: upstreamProxy,
+			EgressUpstreamProxy:   upstreamProxy,
+			EgressUpstreamProxies: upstreamProxies,
 		}), nil
 	case sandbox.BackendKubernetes:
-		if upstreamProxy != "" {
-			return nil, fmt.Errorf("%s is not supported by the Kubernetes backend: refusing to start, because task pods would connect to targets directly", sandbox.EnvEgressUpstreamProxy)
-		}
 		cfg, err := sandbox.KubeConfigFromEnv()
 		if err != nil {
 			return nil, err
@@ -238,11 +244,13 @@ func buildBackend() (sandbox.Backend, error) {
 		cfg.WorkerImage, cfg.ProxyImage = workerImage, proxyImage
 		cfg.WorkspaceRoot, cfg.AuditRoot = wsRoot, auditRoot
 		cfg.Landlock = landlockMode
+		cfg.EgressUpstreamProxy = upstreamProxy
+		cfg.EgressUpstreamProxies = upstreamProxies
 		b, err := sandbox.NewKubernetesBackend(cfg)
 		if err != nil {
 			return nil, err
 		}
-		log.Printf("[runner] backend=kubernetes namespace=%s claim=%s", b.Namespace(), cfg.DataClaim)
+		log.Printf("[runner] backend=kubernetes namespace=%s claim=%s upstream_proxy=%t upstream_proxies=%t", b.Namespace(), cfg.DataClaim, cfg.EgressUpstreamProxy != "", cfg.EgressUpstreamProxies != "")
 		return b, nil
 	default:
 		return nil, fmt.Errorf("invalid %s=%q (want %q or %q)", sandbox.EnvRunnerBackend, kind, sandbox.BackendDocker, sandbox.BackendKubernetes)
@@ -277,8 +285,8 @@ func main() {
 	defer stop()
 
 	if n, err := backend.Recover(ctx); err != nil {
-		if strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxy)) != "" {
-			log.Fatalf("[runner] startup container recovery failed: %v; refusing to start with %s, because an old egress proxy could still connect to targets directly", err, sandbox.EnvEgressUpstreamProxy)
+		if strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxy)) != "" || strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxies)) != "" {
+			log.Fatalf("[runner] startup container recovery failed: %v; refusing to start with %s/%s, because an old egress proxy could still connect to targets directly", err, sandbox.EnvEgressUpstreamProxy, sandbox.EnvEgressUpstreamProxies)
 		}
 		log.Printf("[runner] startup container recovery warning: %v", err)
 	} else {

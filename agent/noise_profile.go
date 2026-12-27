@@ -28,21 +28,25 @@ func renderNoiseProfile(p egress.Profile) string {
 	}
 	rps := max(int(p.RPS+0.5), 1)
 	conc := max(p.MaxPerHost, 1)
-	// The profile's delay between requests is 1/RPS (500 ms, 200 ms, 50 ms).
-	delayMS := int((time.Second / time.Duration(rps)) / time.Millisecond)
-	delaySec := strconv.FormatFloat(1/float64(rps), 'f', -1, 64)
+	// The profile's delay between requests is 1/RPS (stealth 2000 ms, quiet 500 ms,
+	// balanced 200 ms, aggressive 50 ms). Integer scanner flags use the rounded rate;
+	// the delay and the "at least N ms" line keep the real spacing.
+	delayDur := time.Duration(float64(time.Second) / p.RPS)
+	delayMS := int(delayDur / time.Millisecond)
+	delaySec := strconv.FormatFloat(1/p.RPS, 'f', -1, 64)
+	rateLabel := strconv.FormatFloat(p.RPS, 'f', -1, 64)
 	inFlight := fmt.Sprintf("%d requests", conc)
 	if conc == 1 {
 		inFlight = "1 request"
 	}
 	// nmap and masscan count packets, not requests; the profile's RPS is used as a
 	// deliberately conservative packet cap.
-	timing := map[string]string{"quiet": "-T2", "balanced": "-T3", "aggressive": "-T4"}[p.Name]
+	timing := map[string]string{"stealth": "-T1", "quiet": "-T2", "balanced": "-T3", "aggressive": "-T4"}[p.Name]
 	if timing == "" {
 		timing = "-T3"
 	}
 	retries := "2"
-	if p.Name == "aggressive" {
+	if p.Name == "aggressive" || p.Name == "stealth" {
 		retries = "1"
 	}
 
@@ -56,7 +60,7 @@ func renderNoiseProfile(p egress.Profile) string {
 	fmt.Fprintf(&b, "- ffuf: -rate %d -t %d\n", rps, conc)
 	fmt.Fprintf(&b, "- dalfox scan: --rate-limit %d --workers %d\n", rps, conc)
 	fmt.Fprintf(&b, "- sqlmap: --delay=%s --threads=1\n", delaySec)
-	fmt.Fprintf(&b, "For any other tool, stay at or below %d requests per second per host, at most %s in flight, and at least %d ms between requests, using the tool's own rate or delay flag. Keep bbot within the same limits with its own rate settings, and do not enable active modules the program policy does not allow.\n", rps, inFlight, delayMS)
+	fmt.Fprintf(&b, "For any other tool, stay at or below %s requests per second per host, at most %s in flight, and at least %d ms between requests, using the tool's own rate or delay flag. Keep bbot within the same limits with its own rate settings, and do not enable active modules the program policy does not allow.\n", rateLabel, inFlight, delayMS)
 	b.WriteString("Prefer passive and read-only checks; test one host at a time; do not run two scanners against the same host in parallel; on 429 or 503 stop and back off; never raise the rate to meet a deadline.\n")
 	b.WriteString("ARTEX paces its own WebFetch, http custom tool and enrich traffic with this profile. With traffic capture on, Bash commands that use the capture proxy (curl, wget, python-requests) are paced too, by rate and jitter; raw scanners such as nmap and commands that bypass the proxy are not. These flags remain the brake: do not rely on the proxy.\n")
 	return b.String()

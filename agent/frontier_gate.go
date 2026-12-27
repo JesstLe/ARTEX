@@ -813,7 +813,7 @@ func (p *Planner) evaluateFrontierCompletenessGate(
 	stacksAll []traffic.ProxyStack,
 	triggers []TriggerEvent,
 ) (*FrontierCompletenessVetoError, []FrontierBlindSpot) {
-	if p == nil || ts == nil || ctfModeFrom(ctx) {
+	if p == nil || ts == nil || ctfModeFrom(ctx) || redTeamModeFrom(ctx) {
 		return nil, nil
 	}
 	stateKey := taskID

@@ -664,7 +664,15 @@ func intentAssetIDs(intent *db.Node) []int64 {
 }
 
 func renderIntentTask(intent *db.Node) string {
-	return fmt.Sprintf("\n\n[The intent you claimed (your only job this time: do just this one, produce only facts, stop when done)]:\n%s\nIntent id: %d (pass it when writing back record_fact / report_finding)", string(intent.Payload), intent.ID)
+	var p struct {
+		Phase string `json:"phase"`
+	}
+	_ = json.Unmarshal(intent.Payload, &p)
+	phase := ""
+	if p.Phase != "" {
+		phase = "\nRed-team phase: " + p.Phase
+	}
+	return fmt.Sprintf("\n\n[The intent you claimed (your only job this time: do just this one, produce only facts, stop when done)]:\n%s%s\nIntent id: %d (pass it when writing back record_fact / report_finding)", string(intent.Payload), phase, intent.ID)
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's
@@ -765,6 +773,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	}
 	tsx := NewToolSet(ts, name)
 	tsx.setCTFMode(ctfModeFrom(ctx))
+	tsx.setRedTeamMode(redTeamModeFrom(ctx))
 	if turboFromContext(ctx) && !gateConstantEnvExplicit() {
 		tsx.SetGateConstantStrict(false)
 	}
@@ -869,6 +878,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// carry target-influenced fields (PageTitle, Description, etc.) and go into
 	// the launch user message inside workerEnv's data envelope (#124).
 	dynamicTail += renderIntentTask(intent)
+	dynamicTail += redTeamRuleForWorker(ctx)
 	if as != nil {
 		if ids := intentAssetIDs(intent); len(ids) > 0 {
 			if assets, err := as.GetByIDs(ids); err == nil && len(assets) > 0 {
@@ -928,7 +938,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		// when proxy is empty. Every redirect hop goes through the target gate.
 		// Bash subcommands' HTTP goes through the recording proxy + trusts its CA by
 		// default (tools need no -x/-k).
-		BashEnv:    append(proxyEnvForTask(w.proxyAddr, w.proxyCACert, taskID), taskEnv(taskID)),
+		BashEnv:    append(append(proxyEnvForTask(w.proxyAddr, w.proxyCACert, taskID), taskEnv(taskID)), scannerPacingEnv()...),
 		WorkingDir: runDir,
 		MaxTurns:   w.turnCap(ctx), // 0 = unlimited (configurable in agent management); clamped by the intent budget
 		// Wall-clock budget, judged at turn boundaries without interrupting mid-flight;

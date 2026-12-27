@@ -74,7 +74,7 @@ type Task struct {
 	PlanHeartbeatSeconds int                    `json:"plan_heartbeat_seconds"` // planner heartbeat trigger interval (seconds)
 	PlanQuietMode        bool                   `json:"plan_quiet_mode"`        // planner quiet-mode switch (#86), editable mid-run
 	CoverageEnabled      bool                   `json:"coverage_enabled"`       // asset coverage feature switch (fixed at creation, on by default)
-	TaskMode             string                 `json:"task_mode"`              // "goal" (default), "coverage" (Active-SLAM frontier) or "ctf" (isolated lab)
+	TaskMode             string                 `json:"task_mode"`              // "goal" (default), "coverage" (Active-SLAM frontier), "ctf" (isolated lab) or "redteam" (authorized red-team engagement workflow)
 	CoverageProfile      string                 `json:"coverage_profile,omitempty"`
 	CoverageRiskClasses  []string               `json:"coverage_risk_classes,omitempty"`
 	FirstRunAt           int64                  `json:"first_run_at,omitempty"`
@@ -473,7 +473,7 @@ const (
 	// when on, the four agent kinds wired into the platform (planner/worker/main
 	// agent/chat) have context compaction taken over by noa, replacing the built-in compaction. Read once per run; toggling affects only runs started afterwards.
 	settingNoaCompaction = "noa_compaction"
-	// Target noise profile (off|quiet|balanced|aggressive). When stored it wins over
+	// Target noise profile (off|stealth|quiet|balanced|aggressive). When stored it wins over
 	// ARTEX_NOISE_PROFILE, which stays the fallback; applied at startup and on PUT.
 	settingNoiseProfile = "noise_profile"
 	// settingTriageProfile names an llm_profiles row that serves the decision-model
@@ -736,7 +736,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if m.traffic != nil {
 		m.traffic.BashLoopGuard().SetCaptureEnabled(m.trafficOn)
 		m.traffic.SetTaskLogins(taskLogins(pg))
-		m.traffic.SetRelaxedTasks(m.ctfTask)
+		m.traffic.SetRelaxedTasks(m.labPacedTask)
 	}
 	m.initOOB()
 	// LLM recording switch (off by default). The recorder reads this flag on every call.
@@ -1451,7 +1451,17 @@ func (m *Manager) targetGateEndpoints() []string {
 	if on {
 		out = append(out, searchBackendEndpoints[backend])
 	}
-	return append(out, searchProxy, m.ProxyAddr(), m.GlobalProxy())
+	out = append(out, searchProxy, m.ProxyAddr())
+	if raw := strings.TrimSpace(m.GlobalProxy()); raw != "" {
+		if list, err := traffic.ValidateProxyList(raw); err == nil {
+			for _, u := range list {
+				out = append(out, u.String())
+			}
+		} else {
+			out = append(out, raw)
+		}
+	}
+	return out
 }
 
 // workerCommandGateEndpoints lists platform endpoints (such as configured ADB

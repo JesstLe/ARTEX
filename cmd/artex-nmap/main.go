@@ -401,11 +401,28 @@ func scan(proxy string, o *options) []result {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), scanBudget)
 	defer cancel()
-	var interval time.Duration
-	if o.maxRate > 0 {
-		interval = time.Duration(float64(time.Second) / o.maxRate)
+	// The panel exports the active noise profile as SCANNER_RPS /
+	// SCANNER_CONCURRENCY for worker commands. They are defaults and caps:
+	// --max-rate still wins when given, and concurrency never exceeds the cap.
+	maxRate := o.maxRate
+	if maxRate <= 0 {
+		if v, ok := envFloat("SCANNER_RPS"); ok && v > 0 {
+			maxRate = v
+		} else if v, ok := envFloat("ARTEX_SCANNER_RPS"); ok && v > 0 {
+			maxRate = v
+		} else if v := noiseProfileRPS(os.Getenv("SCANNER_NOISE_PROFILE"), os.Getenv("ARTEX_NOISE_PROFILE")); v > 0 {
+			maxRate = v
+		}
 	}
-	sem := make(chan struct{}, o.inFlight)
+	inFlight := o.inFlight
+	if v, ok := envFloat("SCANNER_CONCURRENCY"); ok && int(v) > 0 && int(v) < inFlight {
+		inFlight = int(v)
+	}
+	var interval time.Duration
+	if maxRate > 0 {
+		interval = time.Duration(float64(time.Second) / maxRate)
+	}
+	sem := make(chan struct{}, inFlight)
 	var wg sync.WaitGroup
 	next := time.Now()
 	for i := range jobs {
@@ -694,4 +711,35 @@ func renderXML(o *options, results []result, services map[int]string) []byte {
 	}
 	raw, _ := xml.MarshalIndent(run, "", " ")
 	return append(append([]byte(xml.Header), raw...), '\n')
+}
+
+// envFloat reads a positive numeric environment value.
+func envFloat(name string) (float64, bool) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v <= 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+// noiseProfileRPS maps a noise-profile name to its per-host rate; unknown or
+// empty names mean no limit.
+func noiseProfileRPS(names ...string) float64 {
+	for _, raw := range names {
+		switch strings.ToLower(strings.TrimSpace(raw)) {
+		case "stealth":
+			return 0.5
+		case "quiet":
+			return 2
+		case "balanced":
+			return 5
+		case "aggressive":
+			return 20
+		}
+	}
+	return 0
 }

@@ -294,7 +294,7 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 	if err != nil {
 		return nil, err
 	}
-	coverageEnabled := taskMode != TaskModeCTF
+	coverageEnabled := taskMode != TaskModeCTF && taskMode != TaskModeRedTeam
 	if opts.CoverageEnabled != nil {
 		coverageEnabled = *opts.CoverageEnabled
 	}
@@ -322,7 +322,7 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		id := opts.LLMProfileIDs[0]
 		active = &id
 	}
-	quietMode := taskMode != TaskModeCTF
+	quietMode := taskMode != TaskModeCTF && taskMode != TaskModeRedTeam
 	if opts.PlanQuietMode != nil {
 		quietMode = *opts.PlanQuietMode
 	}

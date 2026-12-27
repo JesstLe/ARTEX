@@ -511,3 +511,18 @@ func TestParseArgsRejectsNonFiniteMaxRate(t *testing.T) {
 		t.Errorf("maxRate = %v, want 250.5", opts.maxRate)
 	}
 }
+
+func TestNoiseProfileRPSAndEnvFloat(t *testing.T) {
+	for name, want := range map[string]float64{"stealth": 0.5, "quiet": 2, "balanced": 5, "aggressive": 20} {
+		if got := noiseProfileRPS(name); got != want {
+			t.Errorf("noiseProfileRPS(%q) = %v, want %v", name, got, want)
+		}
+	}
+	if got := noiseProfileRPS("", "off", "unknown"); got != 0 {
+		t.Errorf("unknown profile rate = %v, want 0", got)
+	}
+	t.Setenv("SCANNER_RPS", "0.5")
+	if got, ok := envFloat("SCANNER_RPS"); !ok || got != 0.5 {
+		t.Errorf("envFloat = %v %v", got, ok)
+	}
+}

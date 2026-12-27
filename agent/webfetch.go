@@ -51,7 +51,7 @@ func withWebFetch(ctx context.Context, tools []actool.CoreTool, proxy, caCert st
 	}
 	dialer = trackWebFetchDialRefusal(dialer)
 	checkRedirect = trackWebFetchRedirectRefusal(checkRedirect)
-	webFetch := actool.NewWebFetch(actool.WebFetchConfig{Proxy: proxy, CACert: caCert, CheckRedirect: checkRedirect,
+	webFetch := newLocalWebFetch(localWebFetchConfig{Proxy: proxy, CACert: caCert, CheckRedirect: checkRedirect,
 		DialContext: dialer, DisableDirectRetry: disableDirect})
 	var wrapped actool.CoreTool = governedFetch{webFetch}
 	if SandboxRequired() {

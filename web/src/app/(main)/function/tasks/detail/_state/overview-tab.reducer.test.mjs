@@ -58,3 +58,26 @@ test("opening a new waiver cell clears any prior frontierWaive error and closing
   assert.equal(closed.frontierWaive.cell, null);
   assert.equal(closed.frontierWaive.reason, "");
 });
+
+test("loading a redteam task keeps task_mode without initializing a coverage frontier", () => {
+  const loaded = reduce([
+    {
+      type: "overviewLoaded",
+      task: {
+        id: "t-rt-1",
+        description: "Authorized internal red-team exercise",
+        goal: "Demonstrate privilege path to objective host",
+        status: "running",
+        created_at: "2026-12-27T00:00:00Z",
+        task_mode: "redteam",
+        coverage_enabled: false,
+      },
+      stats: { total: 0 },
+      intents: [],
+      findings: [],
+    },
+  ]);
+  assert.equal(loaded.data.task?.task_mode, "redteam");
+  assert.equal(loaded.data.task?.coverage_enabled, false);
+  assert.equal(loaded.data.frontier, null);
+});

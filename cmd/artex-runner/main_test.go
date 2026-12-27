@@ -221,8 +221,8 @@ func TestRunnerTokenRefusesAMissingOrUnexpandedToken(t *testing.T) {
 	}
 }
 
-// The runner does not start with an upstream proxy it cannot use, nor with a
-// backend that would ignore it: the tasks would connect to targets directly.
+// The runner does not start with an upstream proxy it cannot use: the tasks
+// would connect to targets directly.
 func TestBuildBackendUpstreamProxy(t *testing.T) {
 	var out bytes.Buffer
 	log.SetOutput(&out)
@@ -235,7 +235,6 @@ func TestBuildBackendUpstreamProxy(t *testing.T) {
 		{"docker", "https://op:s3cr3t@proxy.example:3128", "no other scheme"},
 		{"docker", "http://op:s3cr3t@proxy.example", "needs a port"},
 		{"docker", "http://op:s3cr3t@127.0.0.1:3128", "loopback"},
-		{"kubernetes", "http://op:s3cr3t@proxy.example:3128", "not supported by the Kubernetes backend"},
 	} {
 		t.Setenv(sandbox.EnvRunnerBackend, c.backend)
 		t.Setenv(sandbox.EnvEgressUpstreamProxy, c.value)

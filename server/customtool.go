@@ -30,8 +30,10 @@ import (
 	"github.com/Autumn-27/artex/egress"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/internal/tlsfp"
 	"github.com/Autumn-27/artex/notify"
 	"github.com/Autumn-27/artex/sandbox"
+	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -884,7 +886,15 @@ func (s *Server) runHTTPTool(ctx context.Context, key string, execRaw json.RawMe
 		return actool.Errorf(err.Error()), nil
 	}
 	for k, v := range spec.Headers {
-		req.Header.Set(k, renderTemplate(v, params, identity))
+		rendered := renderTemplate(v, params, identity)
+		if strings.EqualFold(k, "Host") {
+			// Go's Transport ignores Header["Host"]; a Host header is expressed as
+			// Request.Host. With a URL naming a front/CDN host this is domain
+			// fronting (TLS SNI = URL host, HTTP Host = the real host).
+			req.Host = rendered
+			continue
+		}
+		req.Header.Set(k, rendered)
 	}
 	client := &http.Client{Timeout: timeoutOr(spec.TimeoutMs, 30000)}
 	// Every redirect hop goes through the target gate, as the rendered URL did.
@@ -901,7 +911,7 @@ func (s *Server) runHTTPTool(ctx context.Context, key string, execRaw json.RawMe
 	// The current egress governor paces every request and redirect hop per host
 	// under the noise profile (off by default: the base transport itself). It is
 	// resolved per request, so a changed profile applies to the next call.
-	var base http.RoundTripper = http.DefaultTransport
+	var base http.RoundTripper = tlsfp.DefaultTransport()
 	if toolProxy.own == "" && toolProxy.caFile != "" && !agent.SandboxRequired() {
 		if ri := agent.RunInfoFrom(ctx); ri.TaskID > 0 {
 			toolProxy.url = agent.RecordingProxyTaskURLFor(toolProxy.url, strconv.FormatInt(ri.TaskID, 10), false)
@@ -1262,7 +1272,7 @@ func (s *Server) httpToolTransport(ctx context.Context, key string, proxy httpTo
 			tr.DialContext = intercept.PinnedDialerDirect(key)
 			tr.DisableKeepAlives = true
 		}
-		return tr, recorder
+		return tlsfp.ApplyTransport(tr), recorder
 	}
 	if !intercept.GateOn(ctx) {
 		return nil, false
@@ -1277,7 +1287,7 @@ func (s *Server) httpToolTransport(ctx context.Context, key string, proxy httpTo
 	tr.DialContext = intercept.PinnedDialer(key, true)
 	// One request per call: no idle connection outlives the call.
 	tr.DisableKeepAlives = true
-	return tr, false
+	return tlsfp.ApplyTransport(tr), false
 }
 
 // httpToolProxy is the proxy one http tool call goes through, read once per
@@ -1299,7 +1309,7 @@ func (s *Server) chooseHTTPToolProxy(spec httpExec) httpToolProxy {
 		if tr := s.m.Traffic(); tr != nil && s.m.TrafficEnabled() {
 			return httpToolProxy{url: proxyURLString(tr.ProxyAddr()), caFile: tr.CACertPath()}
 		}
-		if addr := proxyURLString(s.m.GlobalProxy()); addr != "" {
+		if addr := traffic.PickProxyURL(s.m.GlobalProxy()); addr != "" {
 			return httpToolProxy{url: addr}
 		}
 	}

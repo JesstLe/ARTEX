@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Autumn-27/artex/egress"
@@ -896,7 +897,7 @@ func pinForward(w http.ResponseWriter, r *http.Request, dial DialFunc) {
 // approved, so the pin changes who resolves and checks the target, not the
 // address the target sees.
 func (t *Traffic) openUpstream(ctx context.Context, network, addr string) (net.Conn, error) {
-	u := t.upstream.Load()
+	u := t.pickUpstream()
 	if u == nil {
 		var d net.Dialer
 		return d.DialContext(ctx, network, addr)
@@ -909,12 +910,20 @@ func (t *Traffic) openUpstream(ctx context.Context, network, addr string) (net.C
 // address here; HTTP proxies therefore receive CONNECT for that pinned address
 // instead of resolving the target name themselves.
 func ProxyDialer(raw string) (DialFunc, error) {
-	u, err := ValidateProxyURL(raw)
+	list, err := ValidateProxyList(raw)
 	if err != nil {
 		return nil, err
 	}
+	if len(list) == 1 {
+		u := list[0]
+		return func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialUpstreamProxy(ctx, u, network, addr)
+		}, nil
+	}
+	var next atomic.Uint64
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		return dialUpstreamProxy(ctx, u, network, addr)
+		i := next.Add(1) - 1
+		return dialUpstreamProxy(ctx, list[i%uint64(len(list))], network, addr)
 	}, nil
 }
 

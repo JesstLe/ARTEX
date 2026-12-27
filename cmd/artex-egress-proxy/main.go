@@ -80,11 +80,21 @@ func main() {
 	}
 	// Going on without the operator's proxy would send the task's traffic from
 	// the address of this host, so a value that cannot be used ends the process.
+	// ARTEX_EGRESS_UPSTREAM_PROXIES (a '|'-separated list) takes precedence over
+	// the single ARTEX_EGRESS_UPSTREAM_PROXY.
 	upstreamProxy := strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxy))
-	if needsUpstream && upstreamProxy == "" {
-		log.Fatalf("[egress-proxy] ARTEX_SCOPE_CIDRS has the entry %q, but %s is empty", sandbox.EgressNeedsUpstream, sandbox.EnvEgressUpstreamProxy)
+	upstreamProxies := strings.TrimSpace(os.Getenv(sandbox.EnvEgressUpstreamProxies))
+	if needsUpstream && upstreamProxy == "" && upstreamProxies == "" {
+		log.Fatalf("[egress-proxy] ARTEX_SCOPE_CIDRS has the entry %q, but %s is empty and %s is empty", sandbox.EgressNeedsUpstream, sandbox.EnvEgressUpstreamProxy, sandbox.EnvEgressUpstreamProxies)
 	}
-	if upstreamProxy != "" {
+	if upstreamProxies != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := policy.UseUpstreamProxies(ctx, upstreamProxies)
+		cancel()
+		if err != nil {
+			log.Fatalf("[egress-proxy] %v", err)
+		}
+	} else if upstreamProxy != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err := policy.UseUpstreamProxy(ctx, upstreamProxy)
 		cancel()
@@ -123,7 +133,7 @@ func main() {
 
 	httpAddr := fmt.Sprintf(":%d", httpPort)
 	socksAddr := fmt.Sprintf(":%d", socksPort)
-	log.Printf("[egress-proxy] task=%s http=%s socks5=%s domains=%d cidrs=%d never=%d deny=%d adb=%d adb_serial=%t upstream_proxy=%t", taskID, httpAddr, socksAddr, len(domains), len(cidrs), len(policy.Never), len(deny), len(policy.ADBEndpoints), policy.ADBSerial != "", upstreamProxy != "")
+	log.Printf("[egress-proxy] task=%s http=%s socks5=%s domains=%d cidrs=%d never=%d deny=%d adb=%d adb_serial=%t upstream_proxy=%t upstream_proxies=%d", taskID, httpAddr, socksAddr, len(domains), len(cidrs), len(policy.Never), len(deny), len(policy.ADBEndpoints), policy.ADBSerial != "", upstreamProxy != "" || upstreamProxies != "", policy.UpstreamProxyCount())
 	if err := proxy.ListenAndServe(ctx, httpAddr, socksAddr); err != nil {
 		log.Fatalf("[egress-proxy] failed: %v", err)
 	}

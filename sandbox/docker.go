@@ -82,6 +82,10 @@ type DockerConfig struct {
 	// open every connection to a target through (EnvEgressUpstreamProxy, checked
 	// with ParseUpstreamProxy). Empty connects directly.
 	EgressUpstreamProxy string
+	// EgressUpstreamProxies is a '|'-separated list of upstream proxies
+	// (EnvEgressUpstreamProxies, checked with ParseUpstreamProxies). When set the
+	// egress proxy picks one at random per connection.
+	EgressUpstreamProxies string
 	// WorkerKVM hands /dev/kvm to the task worker so an Android emulator runs
 	// with hardware acceleration instead of TCG. Off by default: the device
 	// lets the agent create virtual machines, which widens the sandbox.
@@ -558,7 +562,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 		if err := b.removeContainer(ctx, id); err != nil {
 			log.Printf("[runner] recover: %v", err)
 			// Started without the setting, it would keep connecting directly.
-			if b.cfg.EgressUpstreamProxy != "" {
+			if b.cfg.EgressUpstreamProxy != "" || b.cfg.EgressUpstreamProxies != "" {
 				kept = errors.Join(kept, err)
 			}
 		}
@@ -1874,7 +1878,7 @@ func (b *DockerBackend) ensureTaskStateCaptureAdmitted(ctx context.Context, tc *
 			denyJSON = string(raw)
 		}
 		proxyCIDRs := strings.Join(scopeCIDRs, ",")
-		if b.cfg.EgressUpstreamProxy != "" {
+		if b.cfg.EgressUpstreamProxy != "" || b.cfg.EgressUpstreamProxies != "" {
 			proxyCIDRs += "," + EgressNeedsUpstream
 		}
 		proxyEnv := []string{
@@ -1893,6 +1897,9 @@ func (b *DockerBackend) ensureTaskStateCaptureAdmitted(ctx context.Context, tc *
 		}
 		if b.cfg.EgressUpstreamProxy != "" {
 			proxyEnv = append(proxyEnv, EnvEgressUpstreamProxy+"="+b.cfg.EgressUpstreamProxy)
+		}
+		if b.cfg.EgressUpstreamProxies != "" {
+			proxyEnv = append(proxyEnv, EnvEgressUpstreamProxies+"="+b.cfg.EgressUpstreamProxies)
 		}
 		if tc.capture {
 			proxyEnv = append(proxyEnv,

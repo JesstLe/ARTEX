@@ -11,6 +11,7 @@ func TestValidateProxyURL(t *testing.T) {
 		"https://proxy.example.com:3128",
 		"socks5://10.0.0.1:1080",
 		"socks5://user:pass@10.0.0.1:1080",
+		"tor://127.0.0.1",
 	}
 	for _, raw := range ok {
 		if _, err := ValidateProxyURL(raw); err != nil {
@@ -36,6 +37,8 @@ func TestValidateProxyURLAddsSchemeDefaultPort(t *testing.T) {
 		"https://proxy.example":   "proxy.example:443",
 		"socks5://proxy.example":  "proxy.example:1080",
 		"http://proxy.example:81": "proxy.example:81",
+		"tor://127.0.0.1":         "127.0.0.1:9050",
+		"tor://127.0.0.1:9150":    "127.0.0.1:9150",
 	} {
 		u, err := ValidateProxyURL(raw)
 		if err != nil {

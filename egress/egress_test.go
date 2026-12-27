@@ -575,7 +575,7 @@ func TestLargeResponseNotSharedReleasesSlots(t *testing.T) {
 }
 
 func TestJitterBounded(t *testing.T) {
-	for name, want := range map[string]time.Duration{"quiet": 250 * time.Millisecond, "balanced": 40 * time.Millisecond, "aggressive": 5 * time.Millisecond} {
+	for name, want := range map[string]time.Duration{"stealth": 250 * time.Millisecond, "quiet": 250 * time.Millisecond, "balanced": 40 * time.Millisecond, "aggressive": 5 * time.Millisecond} {
 		g := New(Profiles[name])
 		if b := g.jitterBound(); b != want {
 			t.Fatalf("%s: bound %s, want %s", name, b, want)
@@ -595,6 +595,8 @@ func TestJitterBounded(t *testing.T) {
 }
 
 func TestUserAgentAndEnv(t *testing.T) {
+	t.Setenv("ARTEX_TARGET_USER_AGENTS", "")
+	t.Setenv("ARTEX_TARGET_HEADERS", "")
 	var got atomic.Value
 	s := newServer(t, 0, func(_ int64, _ http.ResponseWriter, r *http.Request) { got.Store(r.UserAgent()) })
 	p := open
@@ -608,16 +610,16 @@ func TestUserAgentAndEnv(t *testing.T) {
 		t.Fatalf("set: User-Agent = %q", ua)
 	}
 	if p := ProfileFromEnv(); p.RPS != 0 || p.Name != "off" {
-		t.Fatalf("default profile: %+v, want off", p)
+		t.Fatalf("default profile: name=%q rps=%g, want off", p.Name, p.RPS)
 	}
 	t.Setenv("ARTEX_NOISE_PROFILE", "Balanced")
 	t.Setenv("ARTEX_TARGET_USER_AGENT", "x/1")
 	if p := ProfileFromEnv(); p.Name != "balanced" || p.RPS != 5 || p.UserAgent != "x/1" {
-		t.Fatalf("balanced from env: %+v", p)
+		t.Fatalf("balanced from env: name=%q rps=%g ua=%q", p.Name, p.RPS, p.UserAgent)
 	}
 	t.Setenv("ARTEX_NOISE_PROFILE", "loud")
 	if p := ProfileFromEnv(); p.RPS != 0 {
-		t.Fatalf("unknown profile: %+v, want off", p)
+		t.Fatalf("unknown profile: name=%q rps=%g, want off", p.Name, p.RPS)
 	}
 	for in, want := range map[string]string{"http://Example.COM:80/x": "example.com", "https://a.test:8443/": "a.test:8443"} {
 		if u, _ := url.Parse(in); HostKey(u) != want {

@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"math"
+	mathrand "math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -291,7 +292,11 @@ type Traffic struct {
 	// through (nil = dial targets directly). Both the intercepted and the
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
 	// so no host escapes it. Hot-swappable at runtime via SetUpstreamProxy.
-	upstream atomic.Pointer[url.URL]
+	// upstream keeps the first/only URL for compatibility readers; upstreams
+	// holds the full list when SetUpstreamProxy receives a '|'-separated list and
+	// rotates the exit per request.
+	upstream  atomic.Pointer[url.URL]
+	upstreams atomic.Pointer[upstreamProxyList]
 	// Upstream routes of the client connections (capture.go). conns maps the
 	// peer address of each live client connection to its ClientConn.Id, and
 	// routes maps that id to the connection's *upstreamRoute once its first
@@ -530,7 +535,7 @@ func Open(dir, addr string) (*Traffic, error) {
 		if route.leg != nil {
 			return route.legFor(req), nil
 		}
-		return t.upstream.Load(), nil
+		return t.pickUpstream(), nil
 	})
 	// Fail-open: MITM every host by default, EXCEPT ones a prior request proved we
 	// can't intercept without breaking (see maybePassthrough). Those are tunneled
@@ -820,21 +825,105 @@ func (t *Traffic) ProxyAddr() string {
 	return "http://" + t.addr
 }
 
+// upstreamProxyList is one parsed global proxy setting: one proxy or a
+// '|'-separated list whose members are used in turn (round-robin) so successive
+// panel requests leave through different exits.
+type upstreamProxyList struct {
+	urls []*url.URL
+	norm string
+	next atomic.Uint64
+}
+
+func (l *upstreamProxyList) pick() *url.URL {
+	if len(l.urls) == 0 {
+		return nil
+	}
+	if len(l.urls) == 1 {
+		return l.urls[0]
+	}
+	i := l.next.Add(1) - 1
+	return l.urls[i%uint64(len(l.urls))]
+}
+
+// pickUpstream returns the proxy for one request or dial: the next member of a
+// list, the single URL, or nil for direct dialing.
+func (t *Traffic) pickUpstream() *url.URL {
+	if l := t.upstreams.Load(); l != nil {
+		if u := l.pick(); u != nil {
+			return u
+		}
+	}
+	return t.upstream.Load()
+}
+
+// ValidateProxyList parses a global proxy setting: one proxy URL, or several
+// '|'-separated proxy URLs (http/https/socks5, optional user:pass). Empty
+// entries are skipped, duplicates are dropped and at most 16 URLs are kept.
+// Errors never quote the address (nor the url.Parse error, which does).
+func ValidateProxyList(raw string) ([]*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, errors.New("proxy address is empty")
+	}
+	seen := map[string]bool{}
+	var out []*url.URL
+	for _, part := range strings.Split(raw, "|") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		u, err := ValidateProxyURL(part)
+		if err != nil {
+			return nil, err
+		}
+		key := u.String()
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		if out = append(out, u); len(out) == 16 {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("proxy address is empty")
+	}
+	return out, nil
+}
+
+// PickProxyURL returns one proxy URL from a global proxy setting (a single URL
+// or a '|'-separated list), chosen at random per call, normalized. An empty or
+// invalid setting returns "".
+func PickProxyURL(raw string) string {
+	list, err := ValidateProxyList(raw)
+	if err != nil || len(list) == 0 {
+		return ""
+	}
+	return list[mathrand.IntN(len(list))].String()
+}
+
 // SetUpstreamProxy points every captured request at a global egress proxy
-// (http/https/socks5, optional user:pass in the URL). An empty raw string clears
-// it, restoring direct dialing. The change is atomic and takes effect on the next
-// connection — no restart, no proxy rebuild. go-mitmproxy dials all three schemes
-// itself, so socks5 works uniformly here regardless of the target tool.
+// (http/https/socks5, optional user:pass in the URL), or rotates through a
+// '|'-separated list of them (round-robin per request). An empty raw string
+// clears it, restoring direct dialing. The change is atomic and takes effect on
+// the next connection — no restart, no proxy rebuild. go-mitmproxy dials all
+// three schemes itself, so socks5 works uniformly here regardless of the tool.
 func (t *Traffic) SetUpstreamProxy(raw string) error {
 	if strings.TrimSpace(raw) == "" {
 		t.upstream.Store(nil)
+		t.upstreams.Store(nil)
 		return nil
 	}
-	u, err := ValidateProxyURL(raw)
+	list, err := ValidateProxyList(raw)
 	if err != nil {
 		return err
 	}
-	t.upstream.Store(u)
+	norm := make([]string, len(list))
+	for i, u := range list {
+		norm[i] = u.String()
+	}
+	t.upstream.Store(list[0])
+	t.upstreams.Store(&upstreamProxyList{urls: list, norm: strings.Join(norm, "|")})
 	return nil
 }
 
@@ -845,14 +934,18 @@ func (t *Traffic) UsesUpstreamProxy(raw string) bool {
 		return false
 	}
 	if strings.TrimSpace(raw) == "" {
-		return t.upstream.Load() == nil
+		return t.upstream.Load() == nil && t.upstreams.Load() == nil
 	}
-	want, err := ValidateProxyURL(raw)
+	list, err := ValidateProxyList(raw)
 	if err != nil {
 		return false
 	}
-	got := t.upstream.Load()
-	return got != nil && got.String() == want.String()
+	norm := make([]string, len(list))
+	for i, u := range list {
+		norm[i] = u.String()
+	}
+	got := t.upstreams.Load()
+	return got != nil && got.norm == strings.Join(norm, "|")
 }
 
 // SetRewriteRules publishes a compiled snapshot of the rewrite rules. The swap
@@ -876,16 +969,22 @@ func ValidateProxyURL(raw string) (*url.URL, error) {
 	}
 	switch u.Scheme {
 	case "http", "https", "socks5":
+	case "tor":
+		// Tor's SOCKS5 port: accept tor://host[:port] as a socks5 proxy (9050 default).
+		u.Scheme = "socks5"
 	case "":
-		return nil, errors.New("proxy address is missing a scheme (use http://, https://, or socks5://)")
+		return nil, errors.New("proxy address is missing a scheme (use http://, https://, socks5://, or tor://)")
 	default:
-		return nil, errors.New("unsupported proxy scheme (use http, https, or socks5)")
+		return nil, errors.New("unsupported proxy scheme (use http, https, socks5, or tor)")
 	}
 	if u.Host == "" {
 		return nil, errors.New("proxy address is missing a host")
 	}
 	if u.Port() == "" {
 		port := map[string]string{"http": "80", "https": "443", "socks5": "1080"}[u.Scheme]
+		if u.Scheme == "socks5" && strings.HasPrefix(strings.ToLower(raw), "tor:") {
+			port = "9050"
+		}
 		u.Host = net.JoinHostPort(u.Hostname(), port)
 	}
 	return u, nil

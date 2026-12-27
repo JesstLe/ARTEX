@@ -222,7 +222,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 
 	var bashEnv []string
 	if !isOrchestrationChatAgent(agentKey) {
-		bashEnv = proxyEnvForTaskID(c.proxyAddr, c.proxyCACert, recordingProxyTaskID(ctx, nil)) // Bash subcommands go through the proxy + trust the CA by default
+		bashEnv = append(proxyEnvForTaskID(c.proxyAddr, c.proxyCACert, recordingProxyTaskID(ctx, nil)), scannerPacingEnv()...) // Bash subcommands go through the proxy + trust the CA by default
 	}
 
 	systemPrompt := chatSystem(agentKey, c.workDir, sessionWorkDir)

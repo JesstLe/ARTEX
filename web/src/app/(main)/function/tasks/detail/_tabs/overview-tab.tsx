@@ -460,8 +460,9 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       {/* Original task description and goal (as filled in at creation), pinned at the top for reference. */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
             <TargetIcon className="size-4 text-primary" /> {t("Task description & goal")}
+            {task?.task_mode === "redteam" && <Badge variant="secondary">{t("Red team mode")}</Badge>}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -806,6 +807,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
         </CardContent>
       </Card>
       <TaskInterceptRulesCard taskId={taskId} />
+      <RedTeamSessionsCard taskId={taskId} enabled={task?.task_mode === "redteam"} />
       {task?.task_mode === "coverage" && frontier && (
         <Card>
           <CardHeader>
@@ -2086,6 +2088,76 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
               'No task-level rules. A "Block" hit forbids testing; "Allow" is a whitelist — once configured, this task only permits assets that match an allow rule (no whitelist when unconfigured).',
             )}
           </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// Read-only red-team foothold/session ledger card (redteam task mode). Rows are
+// written only by the worker tool `redteam_session`; notes are capped and redacted
+// by the server.
+function RedTeamSessionsCard({ taskId, enabled }: { taskId: string; enabled: boolean }) {
+  const sessionsQuery = useQuery({
+    queryKey: queryKeys.taskRedTeamSessions(taskId),
+    queryFn: () => api.taskRedTeamSessions(taskId),
+    enabled,
+    refetchInterval: 5000,
+  });
+  if (!enabled) return null;
+  const sessions = sessionsQuery.data ?? [];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ShieldAlertIcon className="size-4 text-primary" /> {t("Red-team footholds & sessions")}
+        </CardTitle>
+        <CardDescription>
+          {t("Read-only ledger written by the redteam_session tool. Notes are capped and redacted by the server.")}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {sessions.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t("No footholds or sessions recorded yet.")}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b text-start text-muted-foreground">
+                  <th className="py-1 pe-3 font-medium">{t("Host")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Port")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Protocol")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Kind")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("User")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Privilege")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Pivot from")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Status")}</th>
+                  <th className="py-1 pe-3 font-medium">{t("Notes")}</th>
+                  <th className="py-1 font-medium">{t("Updated")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map((s) => (
+                  <tr key={s.id} className="border-b last:border-0">
+                    <td className="py-1 pe-3 font-mono">{s.host}</td>
+                    <td className="py-1 pe-3 tabular-nums">{s.port ?? "—"}</td>
+                    <td className="py-1 pe-3">{s.protocol || "—"}</td>
+                    <td className="py-1 pe-3">{s.kind}</td>
+                    <td className="py-1 pe-3">{s.username || "—"}</td>
+                    <td className="py-1 pe-3">{s.privilege || "—"}</td>
+                    <td className="py-1 pe-3 font-mono">{s.pivot_from || "—"}</td>
+                    <td className="py-1 pe-3">
+                      <Badge variant={s.status === "active" ? "default" : "secondary"}>{s.status}</Badge>
+                    </td>
+                    <td className="max-w-72 truncate py-1 pe-3" title={s.notes ?? ""}>
+                      {s.notes || "—"}
+                    </td>
+                    <td className="whitespace-nowrap py-1">{formatShortDateTime(s.updated_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </CardContent>
     </Card>

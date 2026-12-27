@@ -896,6 +896,14 @@ var builtinSkillVisibility = map[string][]string{
 	"patch-diff":              {"pentest", "worker"},
 	"rea":                     {"pentest", "worker"},
 	"third-party-code-review": {"pentest", "worker"},
+	// redteam task mode workflow skills (method guides for authorized, scope-bounded
+	// network penetration-testing engagements).
+	"redteam-killchain":         {"pentest", "worker"},
+	"redteam-network-recon":     {"pentest", "worker"},
+	"redteam-credential-attack": {"pentest", "worker"},
+	"redteam-exploitation":      {"pentest", "worker"},
+	"redteam-post-exploitation": {"pentest", "worker"},
+	"redteam-stealth":           {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

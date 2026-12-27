@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/Autumn-27/artex/internal/stealth"
 	"net/http"
 	"net/url"
 	"os"
@@ -46,10 +47,15 @@ func captureCASPki(certPEM []byte) (string, error) {
 }
 
 func playwrightCaptureConfig(spki string) ([]byte, error) {
+	args := make([]string, 0, 4)
+	if spki != "" {
+		args = append(args, "--ignore-certificate-errors-spki-list="+spki)
+	}
+	args = append(args, stealth.BrowserArgs()...)
 	return json.Marshal(map[string]any{
 		"browser": map[string]any{
 			"launchOptions": map[string]any{
-				"args": []string{"--ignore-certificate-errors-spki-list=" + spki},
+				"args": args,
 			},
 		},
 	})

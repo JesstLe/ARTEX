@@ -50,7 +50,7 @@ export type CreateTaskForm = {
   seedFirstIntent: boolean;
   /** Asset coverage feature; on by default. Off = no coverage computed/displayed, no scope accumulation, scope-related tools hidden (company links unaffected). */
   coverageEnabled: boolean;
-  /** Execution mode: "goal" (default) stops once goals are proven; "coverage" exhausts the surface x risk frontier; "ctf" is the goal mode for an isolated lab. */
+  /** Execution mode: "goal" (default) stops once goals are proven; "coverage" exhausts the surface x risk frontier; "ctf" is the goal mode for an isolated lab; "redteam" runs an autonomous network kill chain. */
   taskMode: TaskMode;
   /** Curated risk-class profile used when taskMode is "coverage". */
   coverageProfile: CoverageProfile;
@@ -150,9 +150,12 @@ export function createTaskSheetReducer(
       const next = { ...state.form, ...action.patch };
       if (action.patch.taskMode === "coverage") {
         next.coverageEnabled = true;
-      } else if (action.patch.taskMode === "ctf") {
+      } else if (action.patch.taskMode === "ctf" || action.patch.taskMode === "redteam") {
         next.coverageEnabled = false; // same default as the backend; it can be switched back on
-      } else if (action.patch.taskMode === "goal" && state.form.taskMode === "ctf") {
+      } else if (
+        action.patch.taskMode === "goal" &&
+        (state.form.taskMode === "ctf" || state.form.taskMode === "redteam")
+      ) {
         next.coverageEnabled = initialCreateTaskForm.coverageEnabled;
       } else if (action.patch.coverageEnabled === false && next.taskMode === "coverage") {
         next.taskMode = "goal";

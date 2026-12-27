@@ -387,3 +387,27 @@ func TestScriptToolFailureIsError(t *testing.T) {
 		})
 	}
 }
+
+// A Host header on a custom HTTP tool becomes Request.Host, so a URL naming a
+// front/CDN host while Host names the real host is domain fronting (TLS SNI
+// comes from the URL host).
+func TestHTTPToolHostHeaderBecomesRequestHost(t *testing.T) {
+	var gotHost string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHost = r.Host
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	execRaw, _ := json.Marshal(map[string]any{
+		"method":  "GET",
+		"url":     srv.URL + "/",
+		"headers": map[string]string{"Host": "real.example.test"},
+	})
+	res, err := (&Server{}).runHTTPTool(context.Background(), "probe", execRaw, nil, nil)
+	if err != nil || res.IsError {
+		t.Fatalf("runHTTPTool: err=%v res=%+v", err, res.Flatten())
+	}
+	if gotHost != "real.example.test" {
+		t.Fatalf("Request.Host = %q, want real.example.test", gotHost)
+	}
+}

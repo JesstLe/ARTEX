@@ -12,6 +12,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/internal/stealth"
 	"github.com/Autumn-27/artex/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/google/uuid"
@@ -78,7 +79,8 @@ func browserMCPRowWithCaptureCAPin(m *db.MCPServer) (*db.MCPServer, func(), erro
 	}
 	env := decodeStrMap(m.Env)
 	caPath := strings.TrimSpace(env["NODE_EXTRA_CA_CERTS"])
-	if caPath == "" || strings.TrimSpace(env["PLAYWRIGHT_MCP_CONFIG"]) != "" {
+	browserStealth := stealth.Enabled()
+	if (caPath == "" && !browserStealth) || strings.TrimSpace(env["PLAYWRIGHT_MCP_CONFIG"]) != "" {
 		return m, nil, nil
 	}
 	for _, a := range jsonStrSlice(m.Args) {
@@ -86,14 +88,25 @@ func browserMCPRowWithCaptureCAPin(m *db.MCPServer) (*db.MCPServer, func(), erro
 			return m, nil, nil
 		}
 	}
-	spki, err := certSPKIHash(caPath)
-	if err != nil {
-		return nil, nil, err
+	args := make([]string, 0, 4)
+	if caPath != "" {
+		spki, err := certSPKIHash(caPath)
+		if err != nil {
+			if !browserStealth {
+				return nil, nil, err
+			}
+		} else {
+			args = append(args, "--ignore-certificate-errors-spki-list="+spki)
+		}
+	}
+	args = append(args, stealth.StealthArgs(browserStealth)...)
+	if len(args) == 0 {
+		return m, nil, nil
 	}
 	cfg, err := json.Marshal(map[string]any{
 		"browser": map[string]any{
 			"launchOptions": map[string]any{
-				"args": []string{"--ignore-certificate-errors-spki-list=" + spki},
+				"args": args,
 			},
 		},
 	})

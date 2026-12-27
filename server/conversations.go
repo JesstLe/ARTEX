@@ -674,7 +674,7 @@ func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64
 	if s.m.pg == nil || s.chatAgentRef() == nil {
 		return
 	}
-	if agentKey == "reporter" && s.m.ctfTask(strconv.FormatInt(taskID, 10)) {
+	if agentKey == "reporter" && s.m.labPacedTask(strconv.FormatInt(taskID, 10)) {
 		return // no automatic report in ctf mode; the reporter can still be asked by hand
 	}
 	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)

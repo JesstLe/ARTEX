@@ -176,8 +176,10 @@ type EgressPolicy struct {
 	denyCIDRs   []netip.Prefix
 
 	// upstream, when set, opens every connection to a target instead of Dialer
-	// (UseUpstreamProxy).
-	upstream *upstreamProxy
+	// (UseUpstreamProxy). upstreams, when non-empty, holds one or more proxies
+	// (UseUpstreamProxies); each connection picks one at random.
+	upstream  *upstreamProxy
+	upstreams []*upstreamProxy
 }
 
 // IsNeverAllowedIP checks the common runner hard denies without resolving a name.
@@ -646,6 +648,9 @@ func (p *EgressPolicy) current(ctx context.Context) (*EgressPolicy, error) {
 	if p.upstream != nil {
 		current.upstream = p.upstream
 	}
+	if len(p.upstreams) > 0 {
+		current.upstreams = append([]*upstreamProxy(nil), p.upstreams...)
+	}
 	if p.Logger != nil {
 		current.Logger = p.Logger
 	}
@@ -1020,8 +1025,8 @@ func (p *EgressPolicy) dialPinnedAddr(ctx context.Context, host string, port int
 	}
 	// An ADB endpoint is the operator's device server, not a target: the
 	// upstream proxy could not reach its local address.
-	if p.upstream != nil && !(strings.HasSuffix(protocol, "socks5") && p.IsADBEndpoint(addr, port)) {
-		dialFn = p.upstream.dial
+	if up := p.pickUpstream(); up != nil && !(strings.HasSuffix(protocol, "socks5") && p.IsADBEndpoint(addr, port)) {
+		dialFn = up.dial
 		p.logDecision(host, port, addr.String(), protocol, EgressDecisionUpstreamProxy, 0)
 	}
 	conn, err := dialFn(ctx, "tcp", target)

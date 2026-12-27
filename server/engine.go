@@ -1487,6 +1487,9 @@ func (e *Engine) plannerGateContext(ctx context.Context, t *Task, wait time.Dura
 	if t.ctf() {
 		ctx = agent.WithCTFMode(ctx)
 	}
+	if t.redteam() {
+		ctx = agent.WithRedTeamMode(ctx)
+	}
 	if sg := e.statefulGuardForTask(t); sg != nil {
 		ctx = intercept.WithStatefulGuard(ctx, sg)
 	}
@@ -2324,6 +2327,9 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	if t.ctf() {
 		workCtx = agent.WithCTFMode(workCtx)
 	}
+	if t.redteam() {
+		workCtx = agent.WithRedTeamMode(workCtx)
+	}
 	if sg := e.statefulGuardForTask(t); sg != nil {
 		workCtx = intercept.WithStatefulGuard(workCtx, sg)
 		workCtx = intercept.WithStatefulActorSummary(workCtx, t.ID, iid, intentSummaryOf(intent))
@@ -2865,9 +2871,9 @@ func (e *Engine) claimNext(t *Task, name string) (*db.Node, string, time.Time) {
 }
 
 // statefulGuardForTask returns the guard that lets one intent at a time change a
-// host, nil when it is off or the task runs in ctf mode.
+// host, nil when it is off or the task runs in ctf or redteam mode.
 func (e *Engine) statefulGuardForTask(t *Task) *intercept.StatefulTargetGuard {
-	if e == nil || t.ctf() || !intercept.StatefulGuardEnabled() {
+	if e == nil || t.labPaced() || !intercept.StatefulGuardEnabled() {
 		return nil
 	}
 	e.statefulGuardOnce.Do(func() {

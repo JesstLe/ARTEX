@@ -258,11 +258,19 @@ worker remains confined to the intent it claimed.
 - **Opt-in shared browser with live view and take-over** (Function → Browser): disabled by default
   (each agent run launches its own private headless browser). Opt in with `-shared-browser` or
   `ARTEX_SHARED_BROWSER=true` to view the browser live and intervene on CAPTCHAs, email/SMS codes, 2FA,
-  or logins. No anti-bot stealth flags (`AutomationControlled` or `HeadlessChrome` user-agent rewriting)
-  are applied: when a human verification challenge appears, acting tools are refused and the agent hands
-  off via `ask_operator`; press **Take over**, complete it in the view, and **Hand back** so the agent
-  continues in the same tab (an idle operator lock or `ask_operator` hold expires automatically after
-  `-shared-browser-lock-timeout` / `ARTEX_SHARED_BROWSER_LOCK_TIMEOUT`, default `15m`). By default the
+  or logins. By default no anti-bot stealth flags (`AutomationControlled` or `HeadlessChrome` user-agent
+  rewriting) are applied: when a human verification challenge appears, acting tools are refused and the
+  agent hands off via `ask_operator`; press **Take over**, complete it in the view, and **Hand back**
+  so the agent continues in the same tab (an idle operator lock or `ask_operator` hold expires
+  automatically after `-shared-browser-lock-timeout` / `ARTEX_SHARED_BROWSER_LOCK_TIMEOUT`, default
+  `15m`). To opt in to a basic stealth launch baseline on the shared Chromium instance (for authorized
+  engagements), also set `-shared-browser-stealth` or `ARTEX_BROWSER_STEALTH=true`; this adds
+  `--disable-blink-features=AutomationControlled`, `--lang=en-US`, `--accept-lang=en-US,en;q=0.9`, and
+  `--user-agent=<UA>` resolved from `ARTEX_BROWSER_USER_AGENT` → the first valid `ARTEX_TARGET_USER_AGENTS`
+  member → `ARTEX_TARGET_USER_AGENT` (invalid values ignored). Private Playwright MCP browsers receive the same launch args through a per-run
+  `PLAYWRIGHT_MCP_CONFIG` when `ARTEX_BROWSER_STEALTH` is enabled (and in a sandbox worker MCP when
+  traffic capture mounts that config); other private MCP launches are unchanged. Operator take-over
+  remains the fallback for human verification challenges. By default the
   shared browser runs headless. To let an operator complete an interactive login that needs a real
   browser window (MFA, SSO, WebAuthn, anti-automation widgets), start ARTEX with
   `-shared-browser-headed` or `ARTEX_BROWSER_HEADED=true` and provide a `DISPLAY` on the server host
@@ -338,7 +346,7 @@ worker remains confined to the intent it claimed.
   the wrap-up reserve only has that reserve left, so the revived run wraps up instead of starting
   another worker. The per-worker cost estimate starts again from the defaults (50,000 tokens and
   10 turns) until a worker finishes in this process.
-- **Noise governor**: `ARTEX_NOISE_PROFILE=quiet|balanced|aggressive` paces requests ARTEX sends to
+- **Noise governor**: `ARTEX_NOISE_PROFILE=stealth|quiet|balanced|aggressive` paces requests ARTEX sends to
   targets (per-host rate, burst, in-flight limit, jitter, backoff on 429/503, short GET caching).
   With a profile set, agents also receive low-and-slow flags for the installed scanners.
 - **Untrusted-output boundary (on by default)**: tool results are framed between nonce-tagged
@@ -806,12 +814,19 @@ Bash or WebFetch matching.
 
 **Noise profile (off by default)**: `ARTEX_NOISE_PROFILE` paces the requests ARTEX sends to targets
 (WebFetch, HTTP custom tools, the enrich probe). Unset or `off` keeps today's behaviour: no limit,
-no cache. `quiet` = 2 req/s per host (burst 4, 1 in flight), `balanced` = 5 req/s (burst 10, 2 in
-flight), `aggressive` = 20 req/s (burst 40, 4 in flight). A profile adds jitter, backs off on
-429/503 (honours `Retry-After`, bounded retries, GET/HEAD/OPTIONS only), deduplicates identical
-in-flight GETs and caches them briefly (60/30/10 s; never POST/PUT/PATCH/DELETE), and logs a
-per-host noise line each minute. `ARTEX_TARGET_USER_AGENT` sets a User-Agent on target requests
-that carry none. With traffic capture on, Bash commands that use the proxy (curl, wget,
+no cache. `stealth` = 0.5 req/s per host (burst 2, 1 in flight, 4 overall), `quiet` = 2 req/s per
+host (burst 4, 1 in flight), `balanced` = 5 req/s (burst 10, 2 in flight), `aggressive` = 20 req/s
+(burst 40, 4 in flight). A profile adds jitter, backs off on 429/503 (honours `Retry-After`,
+bounded retries, GET/HEAD/OPTIONS only), deduplicates identical in-flight GETs and caches them
+briefly (120/60/30/10 s; never POST/PUT/PATCH/DELETE), and logs a per-host noise line each minute.
+When a non-`off` profile is active, `ARTEX_TARGET_USER_AGENTS` (up to 16 `|`-separated values,
+picked at random per request; falls back to `ARTEX_TARGET_USER_AGENT`) sets a default `User-Agent`
+when absent, and `ARTEX_TARGET_HEADERS` (up to 16 `|`-separated `Name: value` pairs from a closed
+allowlist of non-sensitive headers such as `Accept`, `Accept-Language`, `Referer`, `Sec-CH-UA*`,
+and `Sec-Fetch-*`; all other headers including credentials and `Accept-Encoding` are ignored) sets
+default request headers when absent on ARTEX's governed HTTP transport (HTTP custom tools, async
+HTTP enrichment probes and `WebFetch`); explicit headers always win, while shell commands and scanners
+keep their own headers unless set explicitly or rewritten by capture-proxy rules. With traffic capture on, Bash commands that use the proxy (curl, wget,
 python-requests) are paced too, per host by the same rate and jitter, and counted in the same
 per-host lines. The in-flight caps, retries and cache apply only to ARTEX's own requests. This is
 best effort, not a security boundary. Raw scanners such as nmap are not paced, and neither is a
@@ -833,6 +848,20 @@ and `off` turns the detection off.
 **CTF / lab mode (opt-in per task)**: `"task_mode": "ctf"`, or **CTF / lab** in the task form, turns
 the pacing rules for production targets off for one task on an isolated target you own. Scope,
 network policy, credential handling and the sandbox stay. See [docs/ctf-mode.md](docs/ctf-mode.md).
+
+**Red-team mode (opt-in per task)**: `"task_mode": "redteam"`, or **Red team (autonomous attack)** in
+the task form, runs an authorized multi-phase network kill chain with CTF-like pacing relaxations and a
+per-task foothold/session ledger (`redteam_session`, `GET /api/tasks/{id}/redteam/sessions`). Scope,
+target gate, sandbox, approvals/Turbo, budgets, secret masking and evidence rules stay. For
+low-footprint engagements, operators can combine the `stealth` noise profile, `ARTEX_TARGET_USER_AGENTS`
+/ `ARTEX_TARGET_HEADERS`, `ARTEX_BROWSER_STEALTH=true` (shared browser only), and per-task sandbox
+egress upstream routing via `ARTEX_EGRESS_UPSTREAM_PROXY` or `ARTEX_EGRESS_UPSTREAM_PROXIES` (up to 16
+`|`-separated HTTP/SOCKS5 proxies with per-connection random exit selection on the Docker runner
+backend (also on Kubernetes with `ARTEX_KUBE_UPSTREAM_PROXY_CIDRS` when the proxy is in a denied CIDR);
+the global proxy setting also accepts a `|`-separated list rotated per request/dial; `tor://` is a
+SOCKS5 alias; `ARTEX_TLS_PROFILE=chrome|firefox|safari|edge|randomized` applies a browser-like TLS/uTLS
+ClientHello profile to ARTEX-owned HTTP transports; rotating exits can break IP-bound sessions). See [docs/redteam-mode.md](docs/redteam-mode.md) and
+[docs/OPS.md](docs/OPS.md).
 
 **Tool hints (on by default, with traffic capture)**: when a worker does by hand in Bash what a
 compiled tool does exactly, the result of the command names the tool. Three different requests that

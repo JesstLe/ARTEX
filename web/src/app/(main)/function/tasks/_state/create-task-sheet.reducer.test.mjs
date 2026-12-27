@@ -39,6 +39,29 @@ test("ctf mode switches coverage off, keeps it switchable, and leaving it restor
   assert.equal(goal.form.coverageEnabled, true);
 });
 
+test("redteam mode switches coverage off, keeps it switchable, and leaving it restores defaults", () => {
+  const rt = reduce([{ type: "formFieldChanged", patch: { taskMode: "redteam" } }]);
+  assert.equal(rt.form.taskMode, "redteam");
+  assert.equal(rt.form.coverageEnabled, false);
+
+  const on = reduce([{ type: "formFieldChanged", patch: { coverageEnabled: true } }], rt);
+  const off = reduce([{ type: "formFieldChanged", patch: { coverageEnabled: false } }], on);
+  assert.equal(on.form.coverageEnabled, true);
+  assert.equal(off.form.taskMode, "redteam");
+
+  const goal = reduce([{ type: "formFieldChanged", patch: { taskMode: "goal" } }], rt);
+  assert.equal(goal.form.taskMode, "goal");
+  assert.equal(goal.form.coverageEnabled, true);
+
+  const cov = reduce([{ type: "formFieldChanged", patch: { taskMode: "coverage" } }], rt);
+  assert.equal(cov.form.taskMode, "coverage");
+  assert.equal(cov.form.coverageEnabled, true);
+
+  const reset = reduce([{ type: "taskCreated" }], rt);
+  assert.equal(reset.form.taskMode, "goal");
+  assert.equal(reset.form.coverageEnabled, true);
+});
+
 test("taskCreated resets taskMode, coverageProfile, and turbo to defaults", () => {
   const s = reduce([
     { type: "openChanged", open: true },

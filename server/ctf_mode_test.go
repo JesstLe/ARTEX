@@ -24,7 +24,7 @@ import (
 
 func TestCTFTaskHasNoStatefulGuard(t *testing.T) {
 	t.Setenv(intercept.StatefulGuardEnv, "on")
-	for mode, want := range map[string]bool{"": true, db.TaskModeGoal: true, db.TaskModeCoverage: true, db.TaskModeCTF: false} {
+	for mode, want := range map[string]bool{"": true, db.TaskModeGoal: true, db.TaskModeCoverage: true, db.TaskModeCTF: false, db.TaskModeRedTeam: false} {
 		e, task := &Engine{}, &Task{ID: "77", TaskMode: mode}
 		ctx := e.plannerGateContext(context.Background(), task, 0)
 		if got := intercept.StatefulGuardFromContext(ctx) != nil; got != want {
@@ -102,6 +102,7 @@ func TestCreateTaskCTFAndSkippedDecomposition(t *testing.T) {
 		{``, "goal", false, true, true},
 		{`,"skip_goal_decomposition":true`, "goal", true, true, true},
 		{`,"task_mode":"ctf"`, "ctf", true, false, false},
+		{`,"task_mode":"redteam"`, "redteam", true, false, false},
 		{`,"task_mode":"ctf","skip_goal_decomposition":false,"coverage_enabled":true,"plan_quiet_mode":true,"target_gate":true`, "ctf", false, true, true},
 	} {
 		code, body := g.do(t, "POST", "/api/tasks", `{"description":"ctf create","goal":"`+gateTestGoal+`"`+tc.fields+`}`)

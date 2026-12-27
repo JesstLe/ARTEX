@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/netip"
@@ -24,6 +25,16 @@ import (
 // set, every connection of a task to a target leaves through that proxy
 // (docs/SANDBOX.md). Empty keeps the direct connection.
 const EnvEgressUpstreamProxy = "ARTEX_EGRESS_UPSTREAM_PROXY"
+
+// EnvEgressUpstreamProxies names several operator proxies of the same form,
+// separated by '|'. When set it takes precedence over EnvEgressUpstreamProxy and
+// each new connection picks one of them at random, so the target side sees the
+// task's traffic leave from different addresses. Every proxy is resolved and
+// checked once, and every proxy address joins the never-list.
+const EnvEgressUpstreamProxies = "ARTEX_EGRESS_UPSTREAM_PROXIES"
+
+// MaxEgressUpstreamProxies bounds one ARTEX_EGRESS_UPSTREAM_PROXIES value.
+const MaxEgressUpstreamProxies = 16
 
 // EgressNeedsUpstream is an entry of ARTEX_SCOPE_CIDRS that the runner adds with
 // EnvEgressUpstreamProxy. An egress proxy image from before that setting would
@@ -64,9 +75,12 @@ type upstreamProxy struct {
 // resolving its host. No error repeats the value, which may hold a password.
 func ParseUpstreamProxy(raw string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "socks5") || u.Hostname() == "" ||
+	if err != nil || (u.Scheme != "http" && u.Scheme != "socks5" && u.Scheme != "tor") || u.Hostname() == "" ||
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
-		return nil, errors.New(EnvEgressUpstreamProxy + " must be http://[user:password@]host:port or socks5://[user:password@]host:port, with special characters of the user name and password percent-encoded; no other scheme is supported")
+		return nil, errors.New(EnvEgressUpstreamProxy + " must be http://[user:password@]host:port, socks5://[user:password@]host:port or tor://[user:password@]host[:port], with special characters of the user name and password percent-encoded; no other scheme is supported")
+	}
+	if u.Scheme == "tor" && u.Port() == "" {
+		u.Host = net.JoinHostPort(u.Hostname(), "9050")
 	}
 	if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
 		return nil, errors.New(EnvEgressUpstreamProxy + " needs a port from 1 to 65535")
@@ -74,7 +88,7 @@ func ParseUpstreamProxy(raw string) (*url.URL, error) {
 	if addr, err := netip.ParseAddr(u.Hostname()); err == nil && !upstreamProxyAddr(addr) {
 		return nil, errUpstreamProxyAddr
 	}
-	if u.Scheme == "socks5" && u.User != nil {
+	if (u.Scheme == "socks5" || u.Scheme == "tor") && u.User != nil {
 		pass, _ := u.User.Password()
 		if n := len(u.User.Username()); n == 0 || n > 255 || len(pass) > 255 {
 			return nil, errors.New(EnvEgressUpstreamProxy + ": SOCKS5 takes a user name of 1 to 255 bytes and a password of at most 255")
@@ -89,34 +103,106 @@ func upstreamProxyAddr(addr netip.Addr) bool {
 	return addr.Zone() == "" && !IsNeverAllowedIP(addr) && !addr.Unmap().IsMulticast()
 }
 
+// ParseUpstreamProxies checks a non-empty value of EnvEgressUpstreamProxies:
+// one or more values accepted by ParseUpstreamProxy separated by '|'. Empty
+// entries and duplicates are rejected? No: entries are trimmed, duplicates are
+// dropped, and the cleaned list is returned.
+func ParseUpstreamProxies(raw string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, errors.New(EnvEgressUpstreamProxies + " is empty")
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, part := range strings.Split(raw, "|") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if _, err := ParseUpstreamProxy(part); err != nil {
+			return nil, err
+		}
+		if seen[part] {
+			continue
+		}
+		seen[part] = true
+		if out = append(out, part); len(out) == MaxEgressUpstreamProxies {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New(EnvEgressUpstreamProxies + " has no proxy entry")
+	}
+	return out, nil
+}
+
 // UseUpstreamProxy makes the operator's proxy at raw the only way from p to a
 // target. Its address is resolved and checked here, once, and stays the one that
 // is dialled. All addresses of the name join the never-list: a worker that reached
 // the proxy as if it were a target could ask it for any destination and leave its
 // scope. Other addresses that the proxy listens on are not known here.
 func (p *EgressPolicy) UseUpstreamProxy(ctx context.Context, raw string) error {
-	u, err := ParseUpstreamProxy(raw)
+	return p.useUpstreamList(ctx, []string{raw})
+}
+
+// UseUpstreamProxies is UseUpstreamProxy for a '|'-separated list from
+// EnvEgressUpstreamProxies. Each new connection picks one listed proxy at
+// random; all of their addresses join the never-list.
+func (p *EgressPolicy) UseUpstreamProxies(ctx context.Context, raw string) error {
+	list, err := ParseUpstreamProxies(raw)
 	if err != nil {
 		return err
 	}
-	addrs, err := p.resolve(ctx, u.Hostname())
-	if err != nil || len(addrs) == 0 {
-		return errors.New(EnvEgressUpstreamProxy + ": its host name does not resolve")
-	}
-	for i, addr := range addrs {
-		if !upstreamProxyAddr(addr) {
-			return errUpstreamProxyAddr
+	return p.useUpstreamList(ctx, list)
+}
+
+func (p *EgressPolicy) useUpstreamList(ctx context.Context, raws []string) error {
+	var made []*upstreamProxy
+	for _, raw := range raws {
+		u, err := ParseUpstreamProxy(raw)
+		if err != nil {
+			return err
 		}
-		addrs[i] = addr.Unmap()
-		p.Never = append(p.Never, netip.PrefixFrom(addrs[i], addrs[i].BitLen()))
+		addrs, err := p.resolve(ctx, u.Hostname())
+		if err != nil || len(addrs) == 0 {
+			return errors.New(EnvEgressUpstreamProxy + ": its host name does not resolve")
+		}
+		for i, addr := range addrs {
+			if !upstreamProxyAddr(addr) {
+				return errUpstreamProxyAddr
+			}
+			addrs[i] = addr.Unmap()
+			p.Never = append(p.Never, netip.PrefixFrom(addrs[i], addrs[i].BitLen()))
+		}
+		port, _ := strconv.ParseUint(u.Port(), 10, 16) // checked by ParseUpstreamProxy
+		scheme := u.Scheme
+		if scheme == "tor" {
+			scheme = "socks5"
+		}
+		made = append(made, &upstreamProxy{
+			scheme: scheme, user: u.User, timeout: upstreamProxyTimeout,
+			// IPv4 first, as for a target.
+			addr: netip.AddrPortFrom(addrs[max(0, slices.IndexFunc(addrs, netip.Addr.Is4))], uint16(port)),
+		})
 	}
-	port, _ := strconv.ParseUint(u.Port(), 10, 16) // checked by ParseUpstreamProxy
-	p.upstream = &upstreamProxy{
-		scheme: u.Scheme, user: u.User, timeout: upstreamProxyTimeout,
-		// IPv4 first, as for a target.
-		addr: netip.AddrPortFrom(addrs[max(0, slices.IndexFunc(addrs, netip.Addr.Is4))], uint16(port)),
+	if len(made) == 0 {
+		return errors.New(EnvEgressUpstreamProxy + " has no proxy entry")
 	}
+	p.upstreams = made
+	p.upstream = made[0] // keeps the single-proxy view for logs and older readers
 	return nil
+}
+
+// pickUpstream returns the proxy for one new connection: nil for a direct dial.
+// With several proxies the choice is random for every connection, so the exit
+// address varies; a single proxy is returned as before.
+func (p *EgressPolicy) pickUpstream() *upstreamProxy {
+	if len(p.upstreams) == 0 {
+		return p.upstream
+	}
+	if len(p.upstreams) == 1 {
+		return p.upstreams[0]
+	}
+	return p.upstreams[rand.IntN(len(p.upstreams))]
 }
 
 // dial connects to the pinned target through the proxy. Every failure is an
@@ -261,4 +347,19 @@ func (u *upstreamProxy) socks5(conn net.Conn, target netip.AddrPort) error {
 	}
 	_, err = read(rest + 2)
 	return err
+}
+
+// UpstreamProxyCount reports how many upstream proxies the policy holds (0 for a
+// direct dial or a single ARTEX_EGRESS_UPSTREAM_PROXY).
+func (p *EgressPolicy) UpstreamProxyCount() int {
+	if p == nil {
+		return 0
+	}
+	if len(p.upstreams) > 0 {
+		return len(p.upstreams)
+	}
+	if p.upstream != nil {
+		return 1
+	}
+	return 0
 }

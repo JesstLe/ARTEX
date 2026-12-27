@@ -26,6 +26,7 @@ func TestRenderNoiseProfileTable(t *testing.T) {
 		retries string
 		sql     string
 	}{
+		{"stealth", 1, 1, 2000, "-T1", "1", "2"},
 		{"quiet", 2, 1, 500, "-T2", "2", "0.5"},
 		{"balanced", 5, 2, 200, "-T3", "2", "0.2"},
 		{"aggressive", 20, 4, 50, "-T4", "1", "0.05"},

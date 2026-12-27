@@ -72,11 +72,20 @@ ARG ANDROID_PLATFORM_TOOLS_SHA256=214548146cadb2ca3508143d8a1d4be4c59de5bb837253
 # so the worker Python client and REA MCP Node binding speak the same Frida protocol.
 ARG FRIDA_VERSION=17.23.2
 ARG FRIDA_TOOLS_VERSION=14.11.0
+# Network red-team toolchain packages (Debian bookworm, amd64 + arm64).
+# Sandbox constraints still apply at runtime: uid 10001, read-only rootfs,
+# --cap-drop ALL (no raw sockets), and no default route (all egress goes
+# through the per-task HTTP/SOCKS5 proxy). Raw-socket scanners such as masscan
+# are omitted because they cannot function without CAP_NET_RAW or a direct
+# route; scapy works for offline packet crafting/parsing only, and network
+# clients must route through the task proxy or an authorized in-scope pivot.
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends \
-      bash ca-certificates curl dnsutils git iputils-ping jq netcat-openbsd \
-      nmap openssh-client perl python3 python3-requests procps tmux wget; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bash ca-certificates curl dnsutils git hydra iputils-ping jq krb5-user \
+      ldap-utils ncrack netcat-openbsd nmap openssh-client perl python3 \
+      python3-impacket python3-paramiko python3-requests python3-scapy \
+      procps smbclient socat sshpass tmux wget; \
     rm -rf /var/lib/apt/lists/*; \
     groupadd -g 10001 exec; \
     useradd -u 10001 -g 10001 -d /home/exec -m -s /bin/bash exec; \

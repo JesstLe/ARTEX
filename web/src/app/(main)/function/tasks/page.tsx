@@ -3822,6 +3822,7 @@ function CreateTaskSheet({
                       {t("Coverage (exhaust surface x risk frontier)")}
                     </NativeSelectOption>
                     <NativeSelectOption value="ctf">{t("CTF / lab (isolated benchmark)")}</NativeSelectOption>
+                    <NativeSelectOption value="redteam">{t("Red team (autonomous attack)")}</NativeSelectOption>
                   </NativeSelect>
                   <p className="text-muted-foreground text-xs">
                     {t(
@@ -3832,6 +3833,13 @@ function CreateTaskSheet({
                     <p className="text-xs text-amber-600 dark:text-amber-400">
                       {t(
                         "Only for isolated labs you own: the pacing rules that protect production targets are off for this task, the goal is used as typed, and no report is written automatically. Scope, network policy, credential handling and the sandbox still apply.",
+                      )}
+                    </p>
+                  )}
+                  {taskMode === "redteam" && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      {t(
+                        "Only for authorized targets within your rules of engagement: autonomous kill-chain attack mode with CTF-like pacing relaxations and recorded footholds and sessions. Scope, target gate, sandbox, approvals/Turbo, budgets, secret masking and evidence rules still apply.",
                       )}
                     </p>
                   )}

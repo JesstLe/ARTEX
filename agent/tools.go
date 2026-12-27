@@ -164,6 +164,7 @@ type ToolSet struct {
 	statefulGuard      *intercept.StatefulTargetGuard
 	strictGateConstant *bool
 	ctfMode            bool // task in ctf mode: no reporter agent runs
+	redTeamMode        bool // task in redteam mode: engagement workflow prompts and session ledger
 	worker             string
 	proxyAddr          string
 	proxyCACert        string
@@ -1496,6 +1497,7 @@ type intentItem struct {
 	Gains        []json.RawMessage `json:"gains"`
 	Consumes     []json.RawMessage `json:"consumes"`
 	WaitForLease bool              `json:"wait_for_lease,omitempty"`
+	Phase        string            `json:"phase,omitempty"`
 }
 
 // addOneIntent creates one intent node, links its upstream lineage, and returns the id.
@@ -1507,6 +1509,13 @@ type intentItem struct {
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary must not be empty")
+	}
+	phase, ok := NormalizeRedTeamPhase(it.Phase)
+	if !ok {
+		return 0, fmt.Errorf("phase %q is invalid: must be one of %s", strings.TrimSpace(it.Phase), strings.Join(RedTeamPhases, ", "))
+	}
+	if phase != "" && !t.redTeamMode {
+		phase = "" // the tag is only meaningful in redteam mode
 	}
 	reopenHypothesis, err := t.checkClosedHypothesis(it)
 	if err != nil {
@@ -1567,6 +1576,9 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	payload := map[string]any{"summary": it.Summary}
 	if it.NotBefore != "" {
 		payload["not_before"] = it.NotBefore
+	}
+	if phase != "" {
+		payload["phase"] = phase
 	}
 	if len(anchors) > 0 {
 		payload["asset_ids"] = anchors
@@ -1631,6 +1643,7 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			"gains":          map[string]any{"type": "array", "description": "capabilities this intent aims to acquire (capability ids or {verb,object} objects)", "items": map[string]any{}},
 			"consumes":       map[string]any{"type": "array", "description": "capabilities this intent depends on (capability ids or {verb,object} objects)", "items": map[string]any{}},
 			"wait_for_lease": map[string]any{"type": "boolean", "description": "set true when queuing a mutating intent intentionally onto a host with an active mutation lease so the worker calls wait_for_lease first"},
+			"phase":          map[string]any{"type": "string", "enum": RedTeamPhases, "description": "optional redteam-mode workflow phase this direction advances: recon, exploit, foothold, privesc, lateral, persistence or objective. Ignored outside redteam mode."},
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {

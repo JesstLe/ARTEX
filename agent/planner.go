@@ -832,6 +832,7 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	// Compactor advances once in Plan, not on an internal retry.
 	tsx := NewToolSet(ts, "planner")
 	tsx.setCTFMode(ctfModeFrom(ctx))
+	tsx.setRedTeamMode(redTeamModeFrom(ctx))
 	if turboFromContext(ctx) && !gateConstantEnvExplicit() {
 		tsx.SetGateConstantStrict(false)
 	}
@@ -911,6 +912,7 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystemWithMode(goal, p.workDir, taskDir, compactView)
+	sysBody += redTeamRuleForPlanner(ctx)
 	sysBody += plannerSearchNotice(sysBody, tools)
 	constraints := ""
 	if p.wantConstraints() {
@@ -938,8 +940,8 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,
 		PermissionMode:  permission.ModeBypass,
-		BashEnv:         append(proxyEnvForTask(p.proxyAddr, p.proxyCACert, taskID), taskEnv(taskID)), // Bash subcommands go through the proxy + trust its CA by default
-		WorkingDir:      taskDir,                                                                      // the main run directory <workDir>/tasks/<taskID>/main
+		BashEnv:         append(append(proxyEnvForTask(p.proxyAddr, p.proxyCACert, taskID), taskEnv(taskID)), scannerPacingEnv()...), // Bash subcommands go through the proxy + trust its CA by default
+		WorkingDir:      taskDir,                                                                                                     // the main run directory <workDir>/tasks/<taskID>/main
 		ToolOutputDir:   TaskToolOutputDir(p.workDir, taskID, taskDir),
 		MaxTurns:        p.turnCap(ctx), // 0 = unlimited; clamped by task turn budget and forced wrap-up cap
 		MaxDuration:     maxDur,         // 0=unlimited; with a deadline = time remaining until it

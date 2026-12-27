@@ -80,6 +80,7 @@ type Server struct {
 	browser                  *sharedBrowser
 	sharedBrowserOn          bool
 	sharedBrowserHeaded      bool
+	sharedBrowserStealth     bool
 	sharedBrowserLockTimeout time.Duration
 
 	setupMu    sync.Mutex
@@ -389,6 +390,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 				ProfileDir:          filepath.Join(m.dir, sharedBrowserProfileDir),
 				Priv:                s.execPriv,
 				Headed:              s.sharedBrowserHeaded,
+				Stealth:             s.sharedBrowserStealth,
 				OperatorLockTimeout: s.sharedBrowserLockTimeout,
 				TaskProxy:           s.browserProxyForTask,
 			})
@@ -1175,6 +1177,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "PUT /api/tasks/{id}/intercept-rules/{rid}", perm.Authenticated, s.taskInterceptUpdateRule)
 	s.handle(mux, "DELETE /api/tasks/{id}/intercept-rules/{rid}", perm.Authenticated, s.taskInterceptDeleteRule)
 	s.handle(mux, "POST /api/tasks/{id}/intercept-rules/{rid}/toggle", perm.Authenticated, s.taskInterceptToggleRule)
+	// redteam mode: read-only view of the task's foothold/session ledger
+	s.handle(mux, "GET /api/tasks/{id}/redteam/sessions", perm.Authenticated, s.taskRedTeamSessions)
 	s.handle(mux, "GET /api/tasks/{id}/target-pins", perm.Authenticated, s.taskListTargetPins)
 	s.handle(mux, "POST /api/tasks/{id}/target-pins/{pid}/revoke", perm.Authenticated, s.taskRevokeTargetPin)
 	s.handle(mux, "POST /api/tasks/control/batch", perm.Authenticated, s.controlTasksBatch)
@@ -2298,9 +2302,9 @@ type createTaskReq struct {
 	Turbo                *bool    `json:"turbo,omitempty"`             // Turbo mode: approval requests of the task are accepted automatically and recorded as decided by turbo; omitted/null/true = on, false = off. It does not change target_gate, block rules or sandbox egress.
 	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // issue one seed intent at creation (content = description + goal) so a worker can start right away without waiting for the first planner round; omitted/null = default off, the standard plan-then-execute flow. Pass true explicitly to enable (for CTF tasks often solved in one work, this skips the pre-start planner round).
 	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // asset coverage feature; omitted/null = default on (true). false = disables coverage calculation/display/auto-accumulated scope + hides add_task_scope/list_untested_assets. company links are unaffected.
-	TaskMode             string   `json:"task_mode,omitempty"`         // "goal" (default), "coverage" (Active-SLAM frontier mode) or "ctf" (isolated lab or benchmark: no pacing rules for production targets, see docs/ctf-mode.md)
+	TaskMode             string   `json:"task_mode,omitempty"`         // "goal" (default), "coverage" (Active-SLAM frontier mode), "ctf" (isolated lab or benchmark) or "redteam" (authorized red-team engagement workflow); ctf and redteam have no pacing rules for production targets
 	// SkipGoalDecomposition makes the goal, as typed, the single goal of the task, without
-	// the model call that decomposes it. Omitted = false (true in ctf mode).
+	// the model call that decomposes it. Omitted = false (true in ctf and redteam mode).
 	SkipGoalDecomposition *bool `json:"skip_goal_decomposition,omitempty"`
 	// EscalationLLMProfileID: the LLM profile that takes over the task's workers, and single
 	// planning rounds, after repeated dead ends (stall escalation). Omitted = ARTEX_ESCALATION_LLM_PROFILE, 0 = off.
@@ -2456,7 +2460,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	// Seed exact-host operator scope from the operator-typed Goal before launchTask
 	// starts workers, when no company or manual scope was supplied.
 	s.seedInitialOperatorScope(t, req.Goal, len(req.CompanyIDs) > 0)
-	skipGoals := t.ctf()
+	skipGoals := t.labPaced()
 	if req.SkipGoalDecomposition != nil {
 		skipGoals = *req.SkipGoalDecomposition
 	}
@@ -5058,7 +5062,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// Experimental: noa context compaction switch (default off); read per run, applies to runs started afterwards, no agent rebuild needed.
 		NoaCompaction *bool `json:"noa_compaction"`
 		notifySettingsPatch
-		// Target noise profile: off|quiet|balanced|aggressive; null = unchanged. Applies to the next request, no agent rebuild.
+		// Target noise profile: off|stealth|quiet|balanced|aggressive; null = unchanged. Applies to the next request, no agent rebuild.
 		NoiseProfile *string `json:"noise_profile"`
 	}
 	raw, err := io.ReadAll(r.Body)
@@ -5120,7 +5124,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.NoiseProfile != nil {
 		var ok bool
 		if noise, ok = egress.ProfileByName(*req.NoiseProfile); !ok {
-			writeErr(w, 400, "noise_profile must be off, quiet, balanced or aggressive")
+			writeErr(w, 400, "noise_profile must be off, stealth, quiet, balanced or aggressive")
 			return
 		}
 	}
@@ -5158,7 +5162,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.GlobalProxy != nil {
 		v := strings.TrimSpace(*req.GlobalProxy)
 		if v != "" {
-			if _, err := traffic.ValidateProxyURL(v); err != nil {
+			if _, err := traffic.ValidateProxyList(v); err != nil {
 				writeErr(w, 400, err.Error())
 				return
 			}
@@ -5415,9 +5419,13 @@ func (s *Server) testGlobalProxy(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": "no proxy configured"})
 		return
 	}
-	pu, err := traffic.ValidateProxyURL(proxy)
-	if err != nil {
+	if _, err := traffic.ValidateProxyList(proxy); err != nil {
 		// The validation error quotes the raw address, credentials included.
+		writeJSON(w, 200, map[string]any{"ok": false, "error": "invalid proxy address: use http://, https:// or socks5://host:port (separate list entries with |)"})
+		return
+	}
+	pu, err := url.Parse(traffic.PickProxyURL(proxy))
+	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": "invalid proxy address: use http://, https:// or socks5://host:port"})
 		return
 	}

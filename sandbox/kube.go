@@ -105,6 +105,17 @@ type KubeConfig struct {
 	// cannot enforce it, or LandlockOff.
 	Landlock string
 
+	// EgressUpstreamProxy / EgressUpstreamProxies are the operator's HTTP or
+	// SOCKS5 upstream proxy (single or '|'-separated list, EnvEgressUpstreamProxy /
+	// EnvEgressUpstreamProxies) the per-task egress-proxy pods open target
+	// connections through. Empty connects directly.
+	EgressUpstreamProxy   string
+	EgressUpstreamProxies string
+	// EgressUpstreamProxyCIDRs are extra CIDRs allowed by the egress-proxy pod's
+	// NetworkPolicy for reaching an upstream proxy that lies inside a CIDR the
+	// default policy excludes (cluster, private or operator-denied ranges).
+	EgressUpstreamProxyCIDRs []string
+
 	// CaptureUpstream is the recording proxy's host:port in the cluster (for
 	// example "<release>-panel:8788"). Set, a task's egress proxy is chained to
 	// it while an exec request says capture is on, and every new worker mounts
@@ -389,17 +400,19 @@ func (b *KubernetesBackend) Namespace() string { return b.cfg.Namespace }
 func KubeConfigFromEnv() (KubeConfig, error) {
 	get := func(k string) string { return strings.TrimSpace(os.Getenv(k)) }
 	cfg := KubeConfig{
-		Namespace:        get("ARTEX_KUBE_NAMESPACE"),
-		DataClaim:        get("ARTEX_KUBE_DATA_CLAIM"),
-		TasksSubPath:     get("ARTEX_KUBE_TASKS_SUBPATH"),
-		AuditSubPath:     get("ARTEX_KUBE_AUDIT_SUBPATH"),
-		ImagePullPolicy:  get("ARTEX_KUBE_IMAGE_PULL_POLICY"),
-		RuntimeClassName: get("ARTEX_KUBE_RUNTIME_CLASS"),
-		ServiceAccount:   get("ARTEX_KUBE_SERVICE_ACCOUNT"),
-		DNSNamespace:     get("ARTEX_KUBE_DNS_NAMESPACE"),
-		PinNode:          get("ARTEX_KUBE_PIN_NODE"),
-		ClusterCIDRs:     ParseCSV(get("ARTEX_KUBE_CLUSTER_CIDRS")),
-		CaptureUpstream:  get(EnvCaptureUpstream),
+		Namespace:             get("ARTEX_KUBE_NAMESPACE"),
+		DataClaim:             get("ARTEX_KUBE_DATA_CLAIM"),
+		TasksSubPath:          get("ARTEX_KUBE_TASKS_SUBPATH"),
+		AuditSubPath:          get("ARTEX_KUBE_AUDIT_SUBPATH"),
+		ImagePullPolicy:       get("ARTEX_KUBE_IMAGE_PULL_POLICY"),
+		RuntimeClassName:      get("ARTEX_KUBE_RUNTIME_CLASS"),
+		ServiceAccount:        get("ARTEX_KUBE_SERVICE_ACCOUNT"),
+		DNSNamespace:          get("ARTEX_KUBE_DNS_NAMESPACE"),
+		PinNode:               get("ARTEX_KUBE_PIN_NODE"),
+		ClusterCIDRs:          ParseCSV(get("ARTEX_KUBE_CLUSTER_CIDRS")),
+		CaptureUpstream:       get(EnvCaptureUpstream),
+		EgressUpstreamProxy:   get(EnvEgressUpstreamProxy),
+		EgressUpstreamProxies: get(EnvEgressUpstreamProxies),
 
 		WorkerCPULimit:    get("ARTEX_KUBE_WORKER_CPU_LIMIT"),
 		WorkerMemoryLimit: get("ARTEX_KUBE_WORKER_MEMORY_LIMIT"),
@@ -409,6 +422,15 @@ func KubeConfigFromEnv() (KubeConfig, error) {
 		return KubeConfig{}, err
 	}
 	cfg.Landlock = landlockMode
+	if v := get("ARTEX_KUBE_UPSTREAM_PROXY_CIDRS"); v != "" {
+		for _, c := range ParseCSV(v) {
+			p, err := netip.ParsePrefix(c)
+			if err != nil || !p.Addr().Is4() {
+				return KubeConfig{}, fmt.Errorf("ARTEX_KUBE_UPSTREAM_PROXY_CIDRS: %q is not an IPv4 CIDR", c)
+			}
+			cfg.EgressUpstreamProxyCIDRs = append(cfg.EgressUpstreamProxyCIDRs, p.Masked().String())
+		}
+	}
 	if v := get("ARTEX_KUBE_PROXY_DENIED_CIDRS"); v != "" {
 		for _, c := range ParseCSV(v) {
 			p, err := netip.ParsePrefix(c)
@@ -756,15 +778,25 @@ func (b *KubernetesBackend) proxyPodObj(name string, kt *kubeTask, scopeDomains,
 	spec := b.basePodSpec()
 	// ndots 1: scope names are looked up as given, not first as *.svc.cluster.local.
 	spec["dnsConfig"] = map[string]any{"options": []any{map[string]any{"name": "ndots", "value": "1"}}}
+	proxyCIDRs := append([]string(nil), scopeCIDRs...)
+	if b.cfg.EgressUpstreamProxy != "" || b.cfg.EgressUpstreamProxies != "" {
+		proxyCIDRs = append(proxyCIDRs, EgressNeedsUpstream)
+	}
 	env := []any{
 		map[string]any{"name": "ARTEX_TASK_ID", "value": kt.taskID},
 		map[string]any{"name": "ARTEX_SCOPE_DOMAINS", "value": strings.Join(scopeDomains, ",")},
-		map[string]any{"name": "ARTEX_SCOPE_CIDRS", "value": strings.Join(scopeCIDRs, ",")},
+		map[string]any{"name": "ARTEX_SCOPE_CIDRS", "value": strings.Join(proxyCIDRs, ",")},
 		map[string]any{"name": "ARTEX_PROXY_PORT", "value": strconv.Itoa(DefaultProxyPort)},
 		map[string]any{"name": "ARTEX_SOCKS_PORT", "value": strconv.Itoa(DefaultSocksPort)},
 		map[string]any{"name": "ARTEX_EGRESS_LOG_PATH", "value": "/audit/egress.jsonl"},
 		map[string]any{"name": "ARTEX_NEVER_CIDRS", "value": b.neverList()},
 		map[string]any{"name": "ARTEX_DENY_RULES", "value": denyJSON},
+	}
+	if b.cfg.EgressUpstreamProxy != "" {
+		env = append(env, map[string]any{"name": EnvEgressUpstreamProxy, "value": b.cfg.EgressUpstreamProxy})
+	}
+	if b.cfg.EgressUpstreamProxies != "" {
+		env = append(env, map[string]any{"name": EnvEgressUpstreamProxies, "value": b.cfg.EgressUpstreamProxies})
 	}
 	ports := []any{
 		map[string]any{"name": "http-proxy", "containerPort": DefaultProxyPort, "protocol": "TCP"},
@@ -983,6 +1015,13 @@ scope:
 	}
 	if len(scopeBlocks) > 0 {
 		egress = append(egress, map[string]any{"to": scopeBlocks})
+	}
+	if len(b.cfg.EgressUpstreamProxyCIDRs) > 0 {
+		var extra []any
+		for _, c := range b.cfg.EgressUpstreamProxyCIDRs {
+			extra = append(extra, map[string]any{"ipBlock": map[string]any{"cidr": c}})
+		}
+		egress = append(egress, map[string]any{"to": extra})
 	}
 	ingress := []any{map[string]any{
 		"from":  []any{map[string]any{"podSelector": map[string]any{"matchLabels": b.taskLabels(kt, ComponentWorker)}}},
@@ -1280,6 +1319,9 @@ func (b *KubernetesBackend) ensureTaskCapture(ctx context.Context, taskID string
 	rawScope := scopeFingerprint(scopeDomains, scopeCIDRs, denyRules)
 	if captureOn {
 		rawScope += "|capture=" + b.cfg.CaptureUpstream + "|" + captureToken
+	}
+	if b.cfg.EgressUpstreamProxy != "" || b.cfg.EgressUpstreamProxies != "" {
+		rawScope += "|upstream=" + b.cfg.EgressUpstreamProxy + "|" + b.cfg.EgressUpstreamProxies
 	}
 	sh := sha256Hex(rawScope)
 	proxyOK, err := b.podAlive(ctx, kt.proxyPod, kt.proxyUID)

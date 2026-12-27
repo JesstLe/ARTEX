@@ -22,6 +22,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,6 +49,16 @@ type Profile struct {
 	BaseDelay  time.Duration // backoff without Retry-After, doubled per retry
 	MaxDelay   time.Duration // cap of one backoff; a longer Retry-After is not retried
 	UserAgent  string        // ARTEX_TARGET_USER_AGENT, set on requests that have none; "" = unchanged
+	// UserAgents is an optional pool from ARTEX_TARGET_USER_AGENTS ('|'-separated);
+	// when non-empty, a request without a User-Agent gets one chosen at random
+	// from the pool, so platform requests do not share one stable banner.
+	UserAgents []string
+	// Headers are optional default request headers from ARTEX_TARGET_HEADERS
+	// ('|'-separated "Name: value" pairs). A header is added only when the
+	// request does not carry it, so explicit tool headers always win. Hop-by-hop
+	// and credential headers are refused; per-origin credentials stay with the
+	// capture proxy's rewrite rules.
+	Headers map[string]string
 }
 
 // MaxJitter caps the jitter of one send.
@@ -55,14 +66,177 @@ const MaxJitter = 250 * time.Millisecond
 
 // Profiles are the values of ARTEX_NOISE_PROFILE besides off (the default).
 var Profiles = map[string]Profile{
+	// stealth is the low-and-slow profile for engagements where staying quiet
+	// matters more than speed: one request every two seconds per host, no
+	// concurrent requests to the same host, small global concurrency, the
+	// maximum jitter (capped at MaxJitter), a two-minute GET cache and up to
+	// three retries on 429/503.
+	"stealth":    {Name: "stealth", RPS: 0.5, Burst: 2, MaxPerHost: 1, MaxGlobal: 4, Jitter: 1.0, CacheTTL: 2 * time.Minute, MaxRetries: 3, BaseDelay: 5 * time.Second, MaxDelay: 2 * time.Minute},
 	"quiet":      {Name: "quiet", RPS: 2, Burst: 4, MaxPerHost: 1, MaxGlobal: 8, Jitter: 0.5, CacheTTL: time.Minute, MaxRetries: 3, BaseDelay: 2 * time.Second, MaxDelay: time.Minute},
 	"balanced":   {Name: "balanced", RPS: 5, Burst: 10, MaxPerHost: 2, MaxGlobal: 16, Jitter: 0.2, CacheTTL: 30 * time.Second, MaxRetries: 3, BaseDelay: time.Second, MaxDelay: 30 * time.Second},
 	"aggressive": {Name: "aggressive", RPS: 20, Burst: 40, MaxPerHost: 4, MaxGlobal: 32, Jitter: 0.1, CacheTTL: 10 * time.Second, MaxRetries: 2, BaseDelay: 500 * time.Millisecond, MaxDelay: 10 * time.Second},
 }
 
-// ProfileByName returns the profile name names (off, quiet, balanced or
+// targetUserAgentPool reads ARTEX_TARGET_USER_AGENTS: values separated by '|'
+// (a pipe cannot occur in a normal User-Agent, which keeps commas and
+// semicolons inside one value). Invalid entries (control characters, too long,
+// empty) are skipped; at most 16 unique values are kept.
+func targetUserAgentPool() []string {
+	raw := os.Getenv("ARTEX_TARGET_USER_AGENTS")
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, part := range strings.Split(raw, "|") {
+		ua := strings.TrimSpace(part)
+		if ua == "" || strings.ContainsFunc(ua, unicode.IsControl) || len(ua) > 512 {
+			slog.Warn("[egress] ignoring invalid entry in ARTEX_TARGET_USER_AGENTS")
+			continue
+		}
+		if seen[ua] {
+			continue
+		}
+		seen[ua] = true
+		if out = append(out, ua); len(out) == 16 {
+			break
+		}
+	}
+	return out
+}
+
+// pickUserAgent returns the User-Agent for a request that carries none: a random
+// member of the pool when one is configured, else the single configured value.
+func (p Profile) pickUserAgent() string {
+	if len(p.UserAgents) > 0 {
+		return p.UserAgents[rand.IntN(len(p.UserAgents))]
+	}
+	return p.UserAgent
+}
+
+// applyDefaults returns req with the profile's User-Agent (pool or single) and
+// default headers filled in where the request lacks them. An explicit header set
+// by a tool always wins, and an off profile changes nothing (the same request is
+// returned, un-cloned).
+func (p Profile) applyDefaults(req *http.Request) *http.Request {
+	if req == nil {
+		return nil
+	}
+	ua := ""
+	if req.Header.Get("User-Agent") == "" {
+		ua = p.pickUserAgent()
+	}
+	missing := false
+	for name := range p.Headers {
+		if req.Header.Get(name) == "" {
+			missing = true
+			break
+		}
+	}
+	if ua == "" && !missing {
+		return req
+	}
+	req = req.Clone(req.Context())
+	if ua != "" {
+		req.Header.Set("User-Agent", ua)
+	}
+	for name, value := range p.Headers {
+		if req.Header.Get(name) == "" {
+			req.Header.Set(name, value)
+		}
+	}
+	return req
+}
+
+// ApplyRequestDefaults applies the current profile's User-Agent pool/single value
+// and default headers to req, cloning only when something is missing. It lets
+// clients that cannot use egress.Transport (for example WebFetch, whose HTTP
+// client is built elsewhere) honour ARTEX_TARGET_USER_AGENT(S) and
+// ARTEX_TARGET_HEADERS without changing their transport.
+func ApplyRequestDefaults(req *http.Request) *http.Request {
+	if req == nil {
+		return nil
+	}
+	return Current().p.applyDefaults(req)
+}
+
+// targetHeaderAllow is the closed set of non-sensitive request headers
+// ARTEX_TARGET_HEADERS may set as process-wide defaults. It is an allowlist, not
+// a denylist: an environment-wide default reaches every host (including
+// redirects and other engagements' origins), so credential headers such as
+// Authorization, Cookie, X-Api-Key or X-Amz-Security-Token must stay out no
+// matter how they are spelled. Accept-Encoding is left to the Go transport so
+// transparent decompression stays intact.
+var targetHeaderAllow = map[string]bool{
+	"accept":                    true,
+	"accept-charset":            true,
+	"accept-language":           true,
+	"cache-control":             true,
+	"dnt":                       true,
+	"pragma":                    true,
+	"referer":                   true,
+	"upgrade-insecure-requests": true,
+	"x-requested-with":          true,
+	"sec-ch-ua":                 true,
+	"sec-ch-ua-mobile":          true,
+	"sec-ch-ua-platform":        true,
+	"sec-fetch-dest":            true,
+	"sec-fetch-mode":            true,
+	"sec-fetch-site":            true,
+	"sec-fetch-user":            true,
+}
+
+func targetHeaderAllowed(name string) bool { return targetHeaderAllow[strings.ToLower(name)] }
+
+// validHeaderName accepts RFC 7230 token characters only.
+func validHeaderName(name string) bool {
+	if name == "" || len(name) > 64 {
+		return false
+	}
+	for _, c := range name {
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c)) {
+			return false
+		}
+	}
+	return true
+}
+
+// targetHeaderDefaults reads ARTEX_TARGET_HEADERS: '|'-separated "Name: value"
+// pairs. Invalid, forbidden or duplicate entries are skipped (first wins); at
+// most 16 headers are kept.
+func targetHeaderDefaults() map[string]string {
+	raw := os.Getenv("ARTEX_TARGET_HEADERS")
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	out := map[string]string{}
+	for _, part := range strings.Split(raw, "|") {
+		name, value, ok := strings.Cut(part, ":")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+		if !ok || !validHeaderName(name) || !targetHeaderAllowed(name) || value == "" ||
+			strings.ContainsFunc(value, unicode.IsControl) || len(value) > 1024 {
+			slog.Warn("[egress] ignoring invalid entry in ARTEX_TARGET_HEADERS")
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, exists := out[key]; exists {
+			continue
+		}
+		if len(out) == 16 {
+			break
+		}
+		out[key] = value
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// ProfileByName returns the profile name names (off, stealth, quiet, balanced or
 // aggressive, any case); ok is false for any other name, "" included. A profile
-// other than off carries ARTEX_TARGET_USER_AGENT; off stays a strict passthrough.
+// other than off carries ARTEX_TARGET_USER_AGENT / ARTEX_TARGET_USER_AGENTS;
+// off stays a strict passthrough.
 func ProfileByName(name string) (p Profile, ok bool) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "off" {
@@ -71,11 +245,14 @@ func ProfileByName(name string) (p Profile, ok bool) {
 	if p, ok = Profiles[name]; !ok {
 		return Profile{Name: "off"}, false
 	}
-	if ua := strings.TrimSpace(os.Getenv("ARTEX_TARGET_USER_AGENT")); strings.ContainsFunc(ua, unicode.IsControl) {
+	if pool := targetUserAgentPool(); len(pool) > 0 {
+		p.UserAgents = pool
+	} else if ua := strings.TrimSpace(os.Getenv("ARTEX_TARGET_USER_AGENT")); strings.ContainsFunc(ua, unicode.IsControl) {
 		slog.Warn("[egress] ARTEX_TARGET_USER_AGENT contains a control character, ignored")
 	} else {
 		p.UserAgent = ua
 	}
+	p.Headers = targetHeaderDefaults()
 	return p, true
 }
 
@@ -117,8 +294,8 @@ func Current() *Governor {
 	return current.Load()
 }
 
-// CurrentProfile is the profile of Current.
-func CurrentProfile() Profile { return Current().p }
+// CurrentProfile is the profile of Current (a defensive copy).
+func CurrentProfile() Profile { return Current().Profile() }
 
 // SetProfile builds a governor for p and publishes it: new requests use it,
 // requests in flight finish on the previous one. The counters start afresh.
@@ -191,15 +368,33 @@ type flight struct {
 	exp  time.Time // zero until cached
 }
 
-// New builds a Governor for p.
+// clone returns a copy whose slice and map fields do not share storage with p,
+// so a caller that keeps or edits a Profile cannot change a running Governor.
+func (p Profile) clone() Profile {
+	if len(p.UserAgents) > 0 {
+		p.UserAgents = slices.Clone(p.UserAgents)
+	}
+	if len(p.Headers) > 0 {
+		h := make(map[string]string, len(p.Headers))
+		for k, v := range p.Headers {
+			h[k] = v
+		}
+		p.Headers = h
+	}
+	return p
+}
+
+// New builds a Governor for p. The Profile is cloned in, so later changes to
+// the caller's slice or map do not race with requests on this governor.
 func New(p Profile) *Governor {
+	p = p.clone()
 	return &Governor{p: p, global: make(chan struct{}, max(p.MaxGlobal, 1)), hosts: map[string]*hostState{}, flights: map[string]*flight{}}
 }
 
 func (g *Governor) off() bool { return g.p.RPS <= 0 }
 
-// Profile is the profile g was built for.
-func (g *Governor) Profile() Profile { return g.p }
+// Profile is the profile g was built for (a defensive copy).
+func (g *Governor) Profile() Profile { return g.p.clone() }
 
 // HostKey groups equivalent DNS names and IP literals into one pacing bucket.
 // It does not resolve DNS: distinct virtual hosts keep independent budgets.
@@ -634,10 +829,10 @@ func (d dynamicTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 const maxSharedBody = 2 << 20 // a larger response is neither coalesced nor cached
 
 func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if ua := t.g.p.UserAgent; ua != "" && req.Header.Get("User-Agent") == "" {
-		req = req.Clone(req.Context())
-		req.Header.Set("User-Agent", ua)
-	}
+	// Profile defaults (User-Agent pool / target header defaults) are applied to a
+	// clone only when at least one header is actually missing, so an explicit
+	// header set by a tool always wins and an off profile stays a passthrough.
+	req = t.g.p.applyDefaults(req)
 	task := taskKey(req.Context())
 	if task == "" || req.Method != http.MethodGet || (req.Body != nil && req.Body != http.NoBody) {
 		return t.send(req)

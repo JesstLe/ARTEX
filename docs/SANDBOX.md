@@ -546,7 +546,7 @@ What it does not cover:
   one. A SOCKS5 proxy gives better scan results only when it sends the reply codes of RFC 1928; `ssh -D`
   does not.
 - UDP and ICMP are not relayed, as without the setting.
-- The Kubernetes backend does not support it: the runner refuses to start when it is set.
+- The Kubernetes backend supports it: the runner passes `ARTEX_EGRESS_UPSTREAM_PROXY(PROXIES)` to each task's egress-proxy pod, and `ARTEX_KUBE_UPSTREAM_PROXY_CIDRS` adds IPv4 CIDRs the proxy NetworkPolicy may reach for the upstream proxy itself.
 
 A proxy on the Docker host is `host.docker.internal` with
 `ARTEX_TASK_EXTRA_HOSTS=host.docker.internal:host-gateway`, and it has to listen on the address of the

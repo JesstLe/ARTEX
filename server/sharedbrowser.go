@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/artex/internal/stealth"
 	"github.com/Autumn-27/artex/traffic"
 )
 
@@ -80,6 +81,12 @@ type sharedBrowserConfig struct {
 	// server host (an X socket or an Xvfb + VNC/noVNC sidecar); with Headed
 	// false the browser always runs headless.
 	Headed bool
+	// Stealth, when true (ARTEX_BROWSER_STEALTH), adds the opt-in anti-bot
+	// baseline to the shared Chromium: --disable-blink-features=AutomationControlled,
+	// en-US language headers and a configurable User-Agent (ARTEX_BROWSER_USER_AGENT,
+	// else the first ARTEX_TARGET_USER_AGENTS member, else ARTEX_TARGET_USER_AGENT).
+	// Default false keeps the hardened, unmodified command line.
+	Stealth bool
 	// OperatorLockTimeout bounds how long an idle operator take-over or an
 	// ask_operator hold keeps the browser before expiring automatically.
 	// Zero defaults to DefaultSharedBrowserLockTimeout (15m).
@@ -316,9 +323,10 @@ func findChromium() (string, error) {
 //     TCP port so agent Bash cannot connect directly to Chromium).
 //   - Never passes --ignore-certificate-errors; trusts only ARTEX's capture CA
 //     SPKI pin (--ignore-certificate-errors-spki-list) when caSPKI is non-empty.
-//   - Never passes anti-bot stealth flags (--disable-blink-features=AutomationControlled
-//     or --user-agent HeadlessChrome rewriting).
-func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string, headed bool) []string {
+//   - By default never passes anti-bot stealth flags (--disable-blink-features=AutomationControlled
+//     or --user-agent HeadlessChrome rewriting); the optional stealth flag adds them
+//     only when the operator opted in (ARTEX_BROWSER_STEALTH).
+func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string, headed bool, stealthOn ...bool) []string {
 	var args []string
 	if !headed {
 		args = append(args, "--headless=new") // default: live view uses screencasts
@@ -355,8 +363,16 @@ func sharedBrowserArgs(profileDir, proxy, caSPKI, goos string, headed bool) []st
 		// Pin only ARTEX's recording-proxy CA public key; never disable TLS verification globally.
 		args = append(args, "--ignore-certificate-errors-spki-list="+caSPKI)
 	}
+	if len(stealthOn) > 0 && stealthOn[0] {
+		args = append(args, stealth.StealthArgs(true)...)
+	}
 	return append(args, "about:blank")
 }
+
+// browserStealthUserAgent is kept as a thin wrapper for tests and callers that
+// only need the resolved UA; the shared helper owns the validation and pool
+// fallback order.
+func browserStealthUserAgent() string { return stealth.BrowserUserAgent() }
 
 // Ensure starts the browser for the given isolated profile scope (task or
 // session), or restarts it when the scope, proxy, or capture CA pin changed.
@@ -535,7 +551,7 @@ func (b *sharedBrowser) launch(ctx context.Context, scope, proxy, caSPKI string)
 		return fmt.Errorf("browser profile: %w", err)
 	}
 
-	args := sharedBrowserArgs(profileDir, proxy, caSPKI, runtime.GOOS, b.cfg.Headed)
+	args := sharedBrowserArgs(profileDir, proxy, caSPKI, runtime.GOOS, b.cfg.Headed, b.cfg.Stealth)
 	cmd := exec.Command(exe, args...)
 	cmd.Env = sharedBrowserProcessEnv(b.cfg.Priv, b.cfg.Headed)
 	applyExecCredential(cmd, b.cfg.Priv) // after Env: runs as the executor, HOME in its home

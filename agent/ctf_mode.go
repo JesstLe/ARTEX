@@ -35,11 +35,11 @@ func (t *ToolSet) setCTFMode(on bool) {
 	}
 }
 
-// ctfGateHooks keeps, in ctf mode, only the lookup of the constant-gate hooks: a
-// repeated answer neither stops the worker nor records a gate_constant fact, which
-// would close its hypothesis.
+// ctfGateHooks keeps, in ctf (or redteam) mode, only the lookup of the constant-gate
+// hooks: a repeated answer neither stops the worker nor records a gate_constant fact,
+// which would close its hypothesis.
 func ctfGateHooks(ctx context.Context, hooks GateConstantHooks) GateConstantHooks {
-	if !ctfModeFrom(ctx) {
+	if !ctfModeFrom(ctx) && !redTeamModeFrom(ctx) {
 		return hooks
 	}
 	return GateConstantHooks{Traffic: hooks.Traffic, DisableSweepAbort: true}
@@ -47,10 +47,10 @@ func ctfGateHooks(ctx context.Context, hooks GateConstantHooks) GateConstantHook
 
 // plannerLookup is storeTriggerLookup without the block on facts that have no
 // finding when the planner could not follow it: that block asks for report_finding
-// calls. A ctf task does not get it either.
+// calls. A ctf or redteam task does not get it either.
 func plannerLookup(ctx context.Context, ts *db.ExplorationStore, tools []actool.CoreTool) triggerLookup {
 	look := storeTriggerLookup(ts)
-	if ctfModeFrom(ctx) || !hasResolvedTool(tools, "report_finding") {
+	if ctfModeFrom(ctx) || redTeamModeFrom(ctx) || !hasResolvedTool(tools, "report_finding") {
 		look.factOnly = nil
 	}
 	return look

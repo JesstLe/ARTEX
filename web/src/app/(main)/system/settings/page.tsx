@@ -557,6 +557,12 @@ export default function SystemSettingsPage() {
               <br />
               {rich(
                 t(
+                  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.",
+                ),
+              )}
+              <br />
+              {rich(
+                t(
                   "<b>Note</b>: with <b>capture off</b>, socks5 relies on each CLI tool honoring <code>ALL_PROXY</code> (curl works; some tools may ignore it). If you mainly use socks5, enable traffic capture — on that path the MITM does the dialing itself, invisible to tools and reliably effective.",
                 ),
               )}

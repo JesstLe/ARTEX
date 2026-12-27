@@ -3084,5 +3084,21 @@
   "Reapply": "Réappliquer",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} n'est plus l'entrée active, rien n'a donc été modifié. Activez-la si vous voulez passer à cette entrée.",
   "That is the placeholder for a hidden saved value, not a proxy address.": "C'est l'espace réservé d'une valeur enregistrée masquée, pas une adresse de proxy.",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Un proxy est enregistré (masqué). Saisissez une nouvelle adresse pour le remplacer, ou Effacer pour une connexion directe."
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Un proxy est enregistré (masqué). Saisissez une nouvelle adresse pour le remplacer, ou Effacer pour une connexion directe.",
+  "Kind": "Type",
+  "No footholds or sessions recorded yet.": "Aucun point d'appui ni session enregistré pour l'instant.",
+  "Notes": "Notes",
+  "Only for authorized targets within your rules of engagement: autonomous kill-chain attack mode with CTF-like pacing relaxations and recorded footholds and sessions. Scope, target gate, sandbox, approvals/Turbo, budgets, secret masking and evidence rules still apply.": "Uniquement pour des cibles autorisées dans le cadre de vos règles d'engagement : mode d'attaque autonome en chaîne d'intrusion avec assouplissements de cadence de type CTF et enregistrement des points d'appui et des sessions. Le périmètre, le contrôle de cible, la sandbox, les approbations/Turbo, les budgets, le masquage des secrets et les règles de preuve s'appliquent toujours.",
+  "Pivot from": "Pivot depuis",
+  "Privilege": "Privilège",
+  "Protocol": "Protocole",
+  "Read-only ledger written by the redteam_session tool. Notes are capped and redacted by the server.": "Registre en lecture seule écrit par l'outil redteam_session. Les notes sont tronquées et expurgées par le serveur.",
+  "Red team (autonomous attack)": "Red team (attaque autonome)",
+  "Red team mode": "Mode red team",
+  "Red-team footholds & sessions": "Points d'appui et sessions de l'équipe rouge",
+  "Updated": "Mis à jour",
+  "User": "Utilisateur",
+  "Stealth": "Furtif",
+  "0.5 req/s per host (burst 2), 1 in flight per host, 4 overall, jitter up to 250 ms, identical GETs of a task cached 120 s, up to 3 retries on 429/503.": "0,5 req/s par hôte (rafale 2), 1 en vol par hôte, 4 au total, jitter jusqu'à 250 ms, GET identiques d'une tâche mis en cache 120 s, jusqu'à 3 nouvelles tentatives sur 429/503.",
+  "Separate several proxies with | (up to 16) to rotate the exit per request/dial; use one proxy for IP-bound flows.": "Séparez plusieurs proxies par | (jusqu'à 16) pour faire tourner la sortie par requête/dial ; utilisez un seul proxy pour les flux liés à une IP."
 }
